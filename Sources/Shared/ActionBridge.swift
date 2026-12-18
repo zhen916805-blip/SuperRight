@@ -33,6 +33,8 @@ public struct ActionRequest: Codable {
 }
 
 public enum ActionBridge {
+    public static var onOpenConvertPanel: (([URL]) -> Void)?
+
     public static func send(_ request: ActionRequest) {
         guard let data = try? JSONEncoder().encode(request) else { return }
         let encoded = data.base64EncodedString()
@@ -108,10 +110,23 @@ public enum ActionBridge {
                 FileActions.openInTool(tool, targetURLs: targetURLs, directoryURL: dirURL)
             }
 
+        case "openConvertPanel":
+            DispatchQueue.main.async {
+                onOpenConvertPanel?(targetURLs)
+            }
+
         case "convertImage":
             if let rawFmt = req.imageFormat,
-               let fmt = ImageConvertFormat(rawValue: rawFmt) {
-                FileActions.convertImages(targetURLs, to: fmt)
+               let fmt = TargetConvertFormat(rawValue: rawFmt) {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let opts = ConvertOptions(format: fmt, dpi: 300, quality: 0.95, tiffLZW: true, mergeIntoSinglePDF: true)
+                    let res = FormatConverter.convert(urls: targetURLs, options: opts)
+                    if !res.outputURLs.isEmpty {
+                        DispatchQueue.main.async {
+                            NSWorkspace.shared.activateFileViewerSelecting(res.outputURLs)
+                        }
+                    }
+                }
             }
 
         case "applyFolderIcon":

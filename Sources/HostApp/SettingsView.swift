@@ -224,7 +224,7 @@ struct SettingsView: View {
                         Toggle("彻底删除（跳过废纸篓，带二次确认）", isOn: $vm.config.features.permanentDelete)
                         Toggle("隐藏 / 显示所选文件", isOn: $vm.config.features.toggleHidden)
                         Toggle("计算文件哈希值（MD5 / SHA1 / SHA256 / SHA512）", isOn: $vm.config.features.fileHash)
-                        Toggle("图片格式转换（PNG / JPG / HEIC / TIFF / ICNS）", isOn: $vm.config.features.imageConvert)
+                        Toggle("格式转换（PNG / TIFF / JPG / PDF / Word，可选 DPI 与清晰度）", isOn: $vm.config.features.imageConvert)
                         Toggle("自定义文件夹图标", isOn: $vm.config.features.folderIcon)
                         Divider()
                         Toggle("剪贴板历史记录（顶部菜单栏快速回溯最近 50 条）", isOn: $vm.config.features.clipboardHistory)
@@ -398,7 +398,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SuperRight")
                         .font(.title2.bold())
-                    Text("版本 1.1.0 · 极简轻量化 macOS 访达右键增强 + 剪贴板历史")
+                    Text("版本 1.2.0 · 极简轻量化 macOS 访达右键增强 + 专业格式转换")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }

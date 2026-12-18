@@ -4,6 +4,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private var convertWindow: NSWindow?
     private var launchedViaURL = false
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -15,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = ClipboardManager.shared
+        ActionBridge.onOpenConvertPanel = { [weak self] urls in
+            self?.openConvertWindow(for: urls)
+        }
         setupStatusBar()
 
         // 仅首次启动（尚无配置文件）时自动弹出设置窗口；平时静默驻留菜单栏，不加载 SwiftUI 窗口以省内存
@@ -33,10 +37,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func windowWillClose(_ notification: Notification) {
-        if let closed = notification.object as? NSWindow, closed === settingsWindow {
-            settingsWindow?.contentViewController = nil
-            settingsWindow = nil
+        if let closed = notification.object as? NSWindow {
+            if closed === settingsWindow {
+                settingsWindow?.contentViewController = nil
+                settingsWindow = nil
+            } else if closed === convertWindow {
+                convertWindow?.contentViewController = nil
+                convertWindow = nil
+            }
         }
+    }
+
+    func openConvertWindow(for urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if let existing = convertWindow {
+            existing.contentViewController = nil
+            existing.close()
+            convertWindow = nil
+        }
+
+        let view = ConvertSheetView(sourceURLs: urls) { [weak self] in
+            self?.convertWindow?.close()
+        }
+        let hostingController = NSHostingController(rootView: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 470, height: 430),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "超级右键 · 格式转换"
+        window.contentViewController = hostingController
+        window.delegate = self
+        window.center()
+        window.isReleasedWhenClosed = false
+        convertWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func setupStatusBar() {

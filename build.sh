@@ -40,12 +40,15 @@ swiftc \
   -framework SwiftUI \
   -framework Combine \
   -framework ImageIO \
+  -framework PDFKit \
   -framework UniformTypeIdentifiers \
   "$ROOT_DIR/Sources/Shared/AppConfig.swift" \
   "$ROOT_DIR/Sources/Shared/FileActions.swift" \
+  "$ROOT_DIR/Sources/Shared/FormatConverter.swift" \
   "$ROOT_DIR/Sources/Shared/ActionBridge.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardManager.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardHistoryView.swift" \
+  "$ROOT_DIR/Sources/HostApp/ConvertSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/SettingsView.swift" \
   "$ROOT_DIR/Sources/HostApp/main.swift" \
   -o "$APP_BUNDLE/Contents/MacOS/SuperRight"
@@ -61,10 +64,12 @@ swiftc \
   -framework Cocoa \
   -framework FinderSync \
   -framework ImageIO \
+  -framework PDFKit \
   -framework UniformTypeIdentifiers \
   -Xlinker -e -Xlinker _NSExtensionMain \
   "$ROOT_DIR/Sources/Shared/AppConfig.swift" \
   "$ROOT_DIR/Sources/Shared/FileActions.swift" \
+  "$ROOT_DIR/Sources/Shared/FormatConverter.swift" \
   "$ROOT_DIR/Sources/Shared/ActionBridge.swift" \
   "$ROOT_DIR/Sources/FinderExtension/FinderSync.swift" \
   -o "$APPEX_BUNDLE/Contents/MacOS/SuperRightFinderSync"

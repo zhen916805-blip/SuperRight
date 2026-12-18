@@ -196,7 +196,41 @@ class FinderSync: FIFinderSync {
             menu.addItem(item)
         }
 
-        // 7. 实用工具子菜单
+        // 7. 格式转换（图片 / PDF / Word 文档，支持自定义 DPI 与清晰度）
+        if config.features.imageConvert && selectedURLs.contains(where: { FormatConverter.isConvertible($0) }) {
+            let convRoot = NSMenuItem(title: "格式转换", action: nil, keyEquivalent: "")
+            convRoot.image = badgeIcon(key: "fmtConvert", symbol: "wand.and.stars", hex: 0x06B6D4)
+
+            let convSub = NSMenu(title: "格式转换")
+
+            let customItem = NSMenuItem(title: "自定义转换 (选择 DPI / 清晰度)...", action: #selector(handleOpenConvertPanel(_:)), keyEquivalent: "")
+            customItem.target = self
+            customItem.image = badgeIcon(key: "fmtCustom", symbol: "slider.horizontal.3", hex: 0x8B5CF6)
+            convSub.addItem(customItem)
+
+            convSub.addItem(.separator())
+
+            let quickFormats: [(String, TargetConvertFormat, UInt32)] = [
+                ("一键转为 PNG (300 DPI)", .png, 0x3B82F6),
+                ("一键转为 TIFF (300 DPI · LZW)", .tiff, 0x10B981),
+                ("一键转为 PDF (支持多图合并)", .pdf, 0xEF4444),
+                ("一键转为 JPG (95% 高清)", .jpg, 0xF59E0B),
+                ("一键转为 HEIC", .heic, 0x06B6D4),
+                ("一键转为 macOS 图标 (ICNS)", .icns, 0x6366F1),
+            ]
+            for (idx, entry) in quickFormats.enumerated() {
+                let item = NSMenuItem(title: entry.0, action: #selector(handleConvertImage(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = idx
+                item.image = badgeIcon(key: "qfmt_\(entry.1.rawValue)", symbol: "arrow.triangle.2.circlepath", hex: entry.2)
+                convSub.addItem(item)
+            }
+
+            convRoot.submenu = convSub
+            menu.addItem(convRoot)
+        }
+
+        // 8. 实用工具子菜单
         let toolsSubmenu = buildUtilitySubmenu(selectedURLs: selectedURLs)
         if !toolsSubmenu.items.isEmpty {
             let toolsRoot = NSMenuItem(title: "实用工具", action: nil, keyEquivalent: "")
@@ -211,21 +245,6 @@ class FinderSync: FIFinderSync {
     private func buildUtilitySubmenu(selectedURLs: [URL]) -> NSMenu {
         let sub = NSMenu(title: "实用工具")
         let hasItems = !selectedURLs.isEmpty
-
-        if config.features.imageConvert && selectedURLs.contains(where: { FileActions.isImageFile($0) }) {
-            let imgRoot = NSMenuItem(title: "图片格式转换", action: nil, keyEquivalent: "")
-            imgRoot.image = badgeIcon(key: "imgConvert", symbol: "photo.fill", hex: 0x06B6D4)
-            let imgSub = NSMenu(title: "图片格式转换")
-            for (idx, fmt) in ImageConvertFormat.allCases.enumerated() {
-                let item = NSMenuItem(title: fmt.displayName, action: #selector(handleConvertImage(_:)), keyEquivalent: "")
-                item.target = self
-                item.tag = idx
-                item.image = badgeIcon(key: "img_\(fmt.rawValue)", symbol: "photo", hex: 0x0891B2)
-                imgSub.addItem(item)
-            }
-            imgRoot.submenu = imgSub
-            sub.addItem(imgRoot)
-        }
 
         if config.features.folderIcon && selectedURLs.contains(where: { FileActions.isDirectory($0) }) {
             let iconRoot = NSMenuItem(title: "修改文件夹图标", action: nil, keyEquivalent: "")
@@ -434,12 +453,21 @@ class FinderSync: FIFinderSync {
         ))
     }
 
-    @objc private func handleConvertImage(_ sender: NSMenuItem) {
-        let idx = sender.tag
-        let allFormats = ImageConvertFormat.allCases
-        guard idx >= 0, idx < allFormats.count else { return }
+    @objc private func handleOpenConvertPanel(_ sender: NSMenuItem) {
         let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
-        ActionBridge.send(ActionRequest(kind: "convertImage", targetPaths: selected.map(\.path), imageFormat: allFormats[idx].rawValue))
+        let convertible = selected.filter { FormatConverter.isConvertible($0) }
+        guard !convertible.isEmpty else { return }
+        ActionBridge.send(ActionRequest(kind: "openConvertPanel", targetPaths: convertible.map(\.path)))
+    }
+
+    @objc private func handleConvertImage(_ sender: NSMenuItem) {
+        let quickOrder: [TargetConvertFormat] = [.png, .tiff, .pdf, .jpg, .heic, .icns]
+        let idx = sender.tag
+        guard idx >= 0, idx < quickOrder.count else { return }
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        let convertible = selected.filter { FormatConverter.isConvertible($0) }
+        guard !convertible.isEmpty else { return }
+        ActionBridge.send(ActionRequest(kind: "convertImage", targetPaths: convertible.map(\.path), imageFormat: quickOrder[idx].rawValue))
     }
 
     @objc private func handleApplyFolderIcon(_ sender: NSMenuItem) {
