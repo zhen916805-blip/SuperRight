@@ -51,6 +51,7 @@ swiftc \
   "$ROOT_DIR/Sources/HostApp/ClipboardHistoryView.swift" \
   "$ROOT_DIR/Sources/HostApp/ConvertSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/BatchRenameSheetView.swift" \
+  "$ROOT_DIR/Sources/HostApp/ImageCompressSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/SettingsView.swift" \
   "$ROOT_DIR/Sources/HostApp/main.swift" \
   -o "$APP_BUNDLE/Contents/MacOS/SuperRight"

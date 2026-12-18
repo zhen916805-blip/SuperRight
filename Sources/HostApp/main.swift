@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var settingsWindow: NSWindow?
     private var convertWindow: NSWindow?
     private var renameWindow: NSWindow?
+    private var compressWindow: NSWindow?
     private var launchedViaURL = false
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -22,6 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         ActionBridge.onOpenBatchRenamePanel = { [weak self] urls in
             self?.openBatchRenameWindow(for: urls)
+        }
+        ActionBridge.onOpenImageCompressPanel = { [weak self] urls in
+            self?.openImageCompressWindow(for: urls)
         }
         setupStatusBar()
 
@@ -51,6 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             } else if closed === renameWindow {
                 renameWindow?.contentViewController = nil
                 renameWindow = nil
+            } else if closed === compressWindow {
+                compressWindow?.contentViewController = nil
+                compressWindow = nil
             }
         }
     }
@@ -108,6 +115,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.center()
         window.isReleasedWhenClosed = false
         renameWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func openImageCompressWindow(for urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if let existing = compressWindow {
+            existing.contentViewController = nil
+            existing.close()
+            compressWindow = nil
+        }
+
+        let view = ImageCompressSheetView(sourceURLs: urls) { [weak self] in
+            self?.compressWindow?.close()
+        }
+        let hostingController = NSHostingController(rootView: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 370),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "SuperRight · 图片一键瘦身"
+        window.contentViewController = hostingController
+        window.delegate = self
+        window.center()
+        window.isReleasedWhenClosed = false
+        compressWindow = window
 
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

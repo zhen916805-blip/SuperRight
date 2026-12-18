@@ -33,7 +33,7 @@ public sealed class SettingsForm : Form
 
         var title = new Label
         {
-            Text = "SuperRight for Windows (v1.3.0)",
+            Text = "SuperRight for Windows (v1.4.0)",
             Font = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold),
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 6),
@@ -85,6 +85,7 @@ public sealed class SettingsForm : Form
                 "• 快捷打开：Windows 终端 / PowerShell、VS Code、Cursor\n" +
                 "• 批量重命名：4 种模式（编号/替换/前后缀/规范化）+ 实时预览 + 一键撤销\n" +
                 "• 专业格式转换：PNG / TIFF (LZW) / JPG / PDF（自定义 DPI 与清晰度）及 Word ↔ PDF\n" +
+                "• 干净压缩 ZIP（自动排除系统垃圾文件）与图片一键瘦身（压小体积）\n" +
                 "• 实用工具：彻底删除、隐藏/显示文件、计算 MD5/SHA256 哈希值\n" +
                 "• 剪贴板历史：Win32 事件驱动监听（0.0% 空闲 CPU），托盘一键回溯最近 50 条"
         };

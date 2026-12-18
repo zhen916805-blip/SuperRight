@@ -35,6 +35,7 @@ public struct ActionRequest: Codable {
 public enum ActionBridge {
     public static var onOpenConvertPanel: (([URL]) -> Void)?
     public static var onOpenBatchRenamePanel: (([URL]) -> Void)?
+    public static var onOpenImageCompressPanel: (([URL]) -> Void)?
 
     public static func send(_ request: ActionRequest) {
         guard let data = try? JSONEncoder().encode(request) else { return }
@@ -120,6 +121,17 @@ public enum ActionBridge {
             DispatchQueue.main.async {
                 onOpenBatchRenamePanel?(targetURLs)
             }
+
+        case "openImageCompressPanel":
+            DispatchQueue.main.async {
+                onOpenImageCompressPanel?(targetURLs)
+            }
+
+        case "cleanZip":
+            FileActions.cleanZip(targetURLs, askPassword: false)
+
+        case "cleanZipEncrypted":
+            FileActions.cleanZip(targetURLs, askPassword: true)
 
         case "convertImage":
             if let rawFmt = req.imageFormat,

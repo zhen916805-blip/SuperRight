@@ -377,6 +377,160 @@ public enum FileActions {
         return image
     }
 
+    // MARK: - 11. 干净压缩 ZIP（排除 .DS_Store / __MACOSX / ._*，支持可选加密）
+    public static func cleanZip(_ urls: [URL], askPassword: Bool) {
+        guard !urls.isEmpty else { return }
+
+        let executeZip: (String?) -> Void = { password in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let parentDir = urls[0].deletingLastPathComponent()
+                let baseName: String
+                if urls.count == 1 {
+                    let first = urls[0]
+                    baseName = isDirectory(first) ? first.lastPathComponent : first.deletingPathExtension().lastPathComponent
+                } else {
+                    baseName = parentDir.lastPathComponent.isEmpty ? "归档" : "\(parentDir.lastPathComponent)_归档"
+                }
+
+                let destURL = uniqueURL(in: parentDir, baseName: baseName, ext: "zip")
+                var args: [String] = ["-r", "-q"]
+                if let pwd = password, !pwd.isEmpty {
+                    args.append(contentsOf: ["-P", pwd])
+                }
+                args.append(destURL.path)
+                args.append(contentsOf: urls.map(\.lastPathComponent))
+                args.append(contentsOf: [
+                    "-x", "*.DS_Store",
+                    "-x", "*/.DS_Store",
+                    "-x", "__MACOSX/*",
+                    "-x", "*/__MACOSX/*",
+                    "-x", "._*",
+                    "-x", "*/._*",
+                ])
+
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+                proc.currentDirectoryURL = parentDir
+                proc.arguments = args
+                proc.standardOutput = Pipe()
+                proc.standardError = Pipe()
+                try? proc.run()
+                proc.waitUntilExit()
+
+                if proc.terminationStatus == 0 && FileManager.default.fileExists(atPath: destURL.path) {
+                    DispatchQueue.main.async {
+                        NSWorkspace.shared.activateFileViewerSelecting([destURL])
+                    }
+                }
+            }
+        }
+
+        if askPassword {
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                let alert = NSAlert()
+                alert.messageText = "加密压缩为 ZIP"
+                alert.informativeText = "请输入压缩包密码（已自动排除 .DS_Store 与 __MACOSX 垃圾文件）："
+                alert.addButton(withTitle: "开始压缩")
+                alert.addButton(withTitle: "取消")
+
+                let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+                field.placeholderString = "输入密码"
+                alert.accessoryView = field
+                alert.window.initialFirstResponder = field
+
+                if alert.runModal() == .alertFirstButtonReturn {
+                    let pwd = field.stringValue
+                    if !pwd.isEmpty {
+                        executeZip(pwd)
+                    }
+                }
+            }
+        } else {
+            executeZip(nil)
+        }
+    }
+
+    // MARK: - 12. 图片一键瘦身（按最大边长 + 质量压缩）
+    public struct CompressStats {
+        public let outputURLs: [URL]
+        public let originalBytes: Int64
+        public let outputBytes: Int64
+    }
+
+    public static func compressImages(
+        _ urls: [URL],
+        maxDimension: Int,       // 0 = keep original dimensions
+        quality: Double,         // 0.5 ... 0.95
+        convertPngToJpg: Bool
+    ) -> CompressStats {
+        let fm = FileManager.default
+        var outputs: [URL] = []
+        var totalIn: Int64 = 0
+        var totalOut: Int64 = 0
+
+        for src in urls where isImageFile(src) {
+            let inSize = (try? fm.attributesOfItem(atPath: src.path)[.size] as? Int64) ?? 0
+            guard let imgSource = CGImageSourceCreateWithURL(src as CFURL, nil),
+                  let cgImage = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                continue
+            }
+
+            let origW = cgImage.width
+            let origH = cgImage.height
+            let finalCG: CGImage
+            if maxDimension > 0 && max(origW, origH) > maxDimension {
+                let ratio = Double(maxDimension) / Double(max(origW, origH))
+                let newW = max(1, Int((Double(origW) * ratio).rounded()))
+                let newH = max(1, Int((Double(origH) * ratio).rounded()))
+                finalCG = resizeImage(cgImage, width: newW, height: newH) ?? cgImage
+            } else {
+                finalCG = cgImage
+            }
+
+            let srcExt = src.pathExtension.lowercased()
+            let outputAsJpg = convertPngToJpg || srcExt == "jpg" || srcExt == "jpeg"
+            let outExt = outputAsJpg ? "jpg" : (srcExt == "heic" ? "heic" : "png")
+            let utType: UTType = outputAsJpg ? .jpeg : (outExt == "heic" ? .heic : .png)
+
+            let dir = src.deletingLastPathComponent()
+            let stem = src.deletingPathExtension().lastPathComponent
+            let dest = uniqueURL(in: dir, baseName: "\(stem)_瘦身", ext: outExt)
+
+            if let cgDest = CGImageDestinationCreateWithURL(dest as CFURL, utType.identifier as CFString, 1, nil) {
+                var props: [CFString: Any] = [:]
+                if outputAsJpg || outExt == "heic" {
+                    props[kCGImageDestinationLossyCompressionQuality] = max(0.3, min(0.95, quality))
+                }
+                CGImageDestinationAddImage(cgDest, finalCG, props as CFDictionary)
+                if CGImageDestinationFinalize(cgDest) {
+                    let outSize = (try? fm.attributesOfItem(atPath: dest.path)[.size] as? Int64) ?? 0
+                    totalIn += inSize
+                    totalOut += outSize
+                    outputs.append(dest)
+                }
+            }
+        }
+
+        return CompressStats(outputURLs: outputs, originalBytes: totalIn, outputBytes: totalOut)
+    }
+
+    private static func resizeImage(_ image: CGImage, width: Int, height: Int) -> CGImage? {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return ctx.makeImage()
+    }
+
     // MARK: - Helpers
     private static func setClipboard(_ text: String) {
         let pasteboard = NSPasteboard.general

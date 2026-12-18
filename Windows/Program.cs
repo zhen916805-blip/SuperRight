@@ -82,6 +82,16 @@ internal static class Program
                 if (convTargets.Count > 0)
                     Application.Run(new ConvertForm(convTargets));
                 break;
+
+            case "compress-image":
+                var imgTargets = CollectTargets(target);
+                if (imgTargets.Count > 0)
+                    Application.Run(new ImageCompressForm(imgTargets));
+                break;
+
+            case "clean-zip":
+                FileActions.CleanZip(target);
+                break;
         }
     }
 

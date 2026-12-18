@@ -116,13 +116,27 @@ public static class RegistryMenuInstaller
                 $"\"{exePath}\" --action convert --target \"{pathArg}\""
             );
 
-            // 07: 实用工具
-            using var utilRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\07_Utils");
+            // 07: 图片一键瘦身
+            AddLeafCommand(
+                $@"{shellPath}\07_Compress",
+                "图片一键瘦身...",
+                $"\"{exePath}\" --action compress-image --target \"{pathArg}\""
+            );
+
+            // 08: 干净压缩 ZIP
+            AddLeafCommand(
+                $@"{shellPath}\08_CleanZip",
+                "干净压缩为 ZIP (排除垃圾文件)",
+                $"\"{exePath}\" --action clean-zip --target \"{pathArg}\""
+            );
+
+            // 09: 实用工具
+            using var utilRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\09_Utils");
             utilRoot.SetValue("MUIVerb", "实用工具");
             utilRoot.SetValue("SubCommands", "");
-            AddLeafCommand($@"{shellPath}\07_Utils\shell\01_Hash", "计算文件哈希值 (MD5/SHA256)", $"\"{exePath}\" --action hash --target \"{pathArg}\"");
-            AddLeafCommand($@"{shellPath}\07_Utils\shell\02_Hidden", "隐藏 / 显示文件", $"\"{exePath}\" --action toggle-hidden --target \"{pathArg}\"");
-            AddLeafCommand($@"{shellPath}\07_Utils\shell\03_Delete", "彻底删除...", $"\"{exePath}\" --action delete --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\09_Utils\shell\01_Hash", "计算文件哈希值 (MD5/SHA256)", $"\"{exePath}\" --action hash --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\09_Utils\shell\02_Hidden", "隐藏 / 显示文件", $"\"{exePath}\" --action toggle-hidden --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\09_Utils\shell\03_Delete", "彻底删除...", $"\"{exePath}\" --action delete --target \"{pathArg}\"");
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using SuperRight.Models;
 
@@ -100,6 +101,45 @@ public static class FileActions
             Clipboard.SetText(sha256);
         }
     }
+
+    public static string? CleanZip(string targetPath)
+    {
+        if (!File.Exists(targetPath) && !Directory.Exists(targetPath)) return null;
+        var parent = Path.GetDirectoryName(targetPath.TrimEnd('\\', '/')) ?? "";
+        var name = Directory.Exists(targetPath)
+            ? Path.GetFileName(targetPath.TrimEnd('\\', '/'))
+            : Path.GetFileNameWithoutExtension(targetPath);
+        var zipPath = UniquePath(parent, name, "zip");
+
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            if (File.Exists(targetPath))
+            {
+                archive.CreateEntryFromFile(targetPath, Path.GetFileName(targetPath), CompressionLevel.Optimal);
+            }
+            else if (Directory.Exists(targetPath))
+            {
+                var rootFolderName = Path.GetFileName(targetPath.TrimEnd('\\', '/'));
+                foreach (var file in Directory.EnumerateFiles(targetPath, "*", SearchOption.AllDirectories))
+                {
+                    var fname = Path.GetFileName(file);
+                    if (IsJunkFile(fname) || file.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    var rel = Path.GetRelativePath(targetPath, file).Replace('\\', '/');
+                    archive.CreateEntryFromFile(file, $"{rootFolderName}/{rel}", CompressionLevel.Optimal);
+                }
+            }
+        }
+
+        try { Process.Start("explorer.exe", $"/select,\"{zipPath}\""); } catch { }
+        return zipPath;
+    }
+
+    private static bool IsJunkFile(string fileName) =>
+        fileName.Equals(".DS_Store", StringComparison.OrdinalIgnoreCase) ||
+        fileName.Equals("Thumbs.db", StringComparison.OrdinalIgnoreCase) ||
+        fileName.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) ||
+        fileName.StartsWith("._", StringComparison.Ordinal);
 
     public static string UniquePath(string directory, string baseName, string ext)
     {

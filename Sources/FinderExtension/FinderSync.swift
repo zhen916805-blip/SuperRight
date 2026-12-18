@@ -216,6 +216,13 @@ class FinderSync: FIFinderSync {
             customItem.image = badgeIcon(key: "fmtCustom", symbol: "slider.horizontal.3", hex: 0x8B5CF6)
             convSub.addItem(customItem)
 
+            if config.features.imageCompress && selectedURLs.contains(where: { FileActions.isImageFile($0) }) {
+                let compressItem = NSMenuItem(title: "图片一键瘦身 (压小体积)...", action: #selector(handleOpenImageCompress(_:)), keyEquivalent: "")
+                compressItem.target = self
+                compressItem.image = badgeIcon(key: "imgCompress", symbol: "arrow.down.right.and.arrow.up.left", hex: 0x10B981)
+                convSub.addItem(compressItem)
+            }
+
             convSub.addItem(.separator())
 
             let quickFormats: [(String, TargetConvertFormat, UInt32)] = [
@@ -239,7 +246,27 @@ class FinderSync: FIFinderSync {
             menu.addItem(convRoot)
         }
 
-        // 8. 实用工具子菜单
+        // 9. 干净压缩 ZIP（排除 .DS_Store 与 __MACOSX）
+        if config.features.cleanZip && hasSelectedItems {
+            let zipRoot = NSMenuItem(title: "干净压缩 ZIP", action: nil, keyEquivalent: "")
+            zipRoot.image = badgeIcon(key: "cleanZip", symbol: "doc.zipper", hex: 0xF59E0B)
+
+            let zipSub = NSMenu(title: "干净压缩 ZIP")
+            let normalZip = NSMenuItem(title: "一键干净压缩（无 .DS_Store）", action: #selector(handleCleanZip(_:)), keyEquivalent: "")
+            normalZip.target = self
+            normalZip.image = badgeIcon(key: "zipNormal", symbol: "archivebox.fill", hex: 0xF59E0B)
+            zipSub.addItem(normalZip)
+
+            let encZip = NSMenuItem(title: "加密干净压缩（设密码）...", action: #selector(handleCleanZipEncrypted(_:)), keyEquivalent: "")
+            encZip.target = self
+            encZip.image = badgeIcon(key: "zipEnc", symbol: "lock.fill", hex: 0xEF4444)
+            zipSub.addItem(encZip)
+
+            zipRoot.submenu = zipSub
+            menu.addItem(zipRoot)
+        }
+
+        // 10. 实用工具子菜单
         let toolsSubmenu = buildUtilitySubmenu(selectedURLs: selectedURLs)
         if !toolsSubmenu.items.isEmpty {
             let toolsRoot = NSMenuItem(title: "实用工具", action: nil, keyEquivalent: "")
@@ -466,6 +493,25 @@ class FinderSync: FIFinderSync {
         let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
         guard !selected.isEmpty else { return }
         ActionBridge.send(ActionRequest(kind: "openBatchRenamePanel", targetPaths: selected.map(\.path)))
+    }
+
+    @objc private func handleOpenImageCompress(_ sender: NSMenuItem) {
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        let images = selected.filter { FileActions.isImageFile($0) }
+        guard !images.isEmpty else { return }
+        ActionBridge.send(ActionRequest(kind: "openImageCompressPanel", targetPaths: images.map(\.path)))
+    }
+
+    @objc private func handleCleanZip(_ sender: NSMenuItem) {
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        guard !selected.isEmpty else { return }
+        ActionBridge.send(ActionRequest(kind: "cleanZip", targetPaths: selected.map(\.path)))
+    }
+
+    @objc private func handleCleanZipEncrypted(_ sender: NSMenuItem) {
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        guard !selected.isEmpty else { return }
+        ActionBridge.send(ActionRequest(kind: "cleanZipEncrypted", targetPaths: selected.map(\.path)))
     }
 
     @objc private func handleOpenConvertPanel(_ sender: NSMenuItem) {

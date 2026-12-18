@@ -221,6 +221,65 @@ public static class FormatConverter
         return false;
     }
 
+    public static (List<string> outputs, long origBytes, long outBytes) CompressImages(
+        IEnumerable<string> paths, int maxDimension, long quality, bool convertPngToJpg)
+    {
+        var outputs = new List<string>();
+        long totalIn = 0;
+        long totalOut = 0;
+
+        foreach (var src in paths)
+        {
+            if (!File.Exists(src) || !ImageExts.Contains(Path.GetExtension(src))) continue;
+            var inLen = new FileInfo(src).Length;
+            using var original = Image.FromFile(src);
+
+            int w = original.Width;
+            int h = original.Height;
+            if (maxDimension > 0 && Math.Max(w, h) > maxDimension)
+            {
+                double ratio = (double)maxDimension / Math.Max(w, h);
+                w = Math.Max(1, (int)Math.Round(w * ratio));
+                h = Math.Max(1, (int)Math.Round(h * ratio));
+            }
+
+            var ext = Path.GetExtension(src).ToLowerInvariant();
+            bool useJpg = convertPngToJpg || ext is ".jpg" or ".jpeg";
+            var outExt = useJpg ? "jpg" : "png";
+            var dir = Path.GetDirectoryName(src) ?? "";
+            var stem = Path.GetFileNameWithoutExtension(src);
+            var dest = FileActions.UniquePath(dir, $"{stem}_瘦身", outExt);
+
+            using var bmp = new Bitmap(w, h, useJpg ? PixelFormat.Format24bppRgb : PixelFormat.Format32bppArgb);
+            bmp.SetResolution(original.HorizontalResolution, original.VerticalResolution);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                if (useJpg) g.Clear(Color.White);
+                g.DrawImage(original, 0, 0, w, h);
+            }
+
+            if (useJpg)
+            {
+                var codec = GetEncoder(ImageFormat.Jpeg)!;
+                using var ep = new EncoderParameters(1);
+                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, Math.Clamp(quality, 50, 95));
+                bmp.Save(dest, codec, ep);
+            }
+            else
+            {
+                bmp.Save(dest, ImageFormat.Png);
+            }
+
+            totalIn += inLen;
+            totalOut += new FileInfo(dest).Length;
+            outputs.Add(dest);
+        }
+
+        return (outputs, totalIn, totalOut);
+    }
+
     private static ImageCodecInfo? GetEncoder(ImageFormat format) =>
         ImageCodecInfo.GetImageEncoders().FirstOrDefault(c => c.FormatID == format.Guid);
 }
