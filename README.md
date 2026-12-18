@@ -1,6 +1,23 @@
-# 超级右键 (SuperRight)
+<p align="center">
+  <img src="Resources/AppIconSource.png" width="128" height="128" alt="超级右键 SuperRightClick 图标" />
+</p>
 
-极简轻量化的原生 macOS 访达（Finder）右键增强工具与剪贴板历史助手，纯 **Swift + SwiftUI + FinderSync Extension** 编写，零 Electron、零后台轮询。
+<h1 align="center">超级右键 (SuperRightClick)</h1>
+
+<p align="center">
+  极简轻量化的原生 macOS 访达（Finder）右键增强工具 · 专业格式转换 · 剪贴板历史<br/>
+  纯 Swift + SwiftUI + FinderSync Extension 编写，零 Electron、零后台轮询
+</p>
+
+<p align="center">
+  <a href="https://github.com/zhen916805-blip/SuperRightClick/releases">
+    <img src="https://img.shields.io/github/v/release/zhen916805-blip/SuperRightClick?label=Download%20DMG&color=2F80ED" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/macOS-14.0%2B-black?logo=apple" alt="macOS 14+" />
+  <img src="https://img.shields.io/badge/Swift-Native-F05138?logo=swift&logoColor=white" alt="Native Swift" />
+</p>
+
+---
 
 ## 核心功能（v1.2.0）
 
@@ -10,7 +27,7 @@
 - **常用目录管理**：支持一键「发送到」「复制到」预设目录，以及「常用目录直达」。
 - **快捷打开工具**：自动检测已安装的终端（Terminal、iTerm2）与编辑器（VS Code、Cursor、Sublime Text 等），展示真实应用图标。
 - **专业格式转换（自定义 DPI / 清晰度）**：参考 ImageMagick 转换体验，基于 macOS 原生 `CoreGraphics + ImageIO + PDFKit` 实现零依赖高清转换：
-  - 支持 **PNG / TIFF / JPG / HEIC / PDF / Word (.docx/.rtf/.txt) / ICNS** 互转
+  - 支持 **PNG / TIFF / JPG / HEIC / PDF / Word (`.docx`/`.rtf`/`.txt`) / ICNS** 互转
   - 支持精确选择 **DPI（72 / 150 / 300 / 600 或自定义）**、**清晰度质量滑块（60%–100%）**、**TIFF LZW 无损压缩** 与 **像素缩放**
   - 支持多张图片一键合并为多页 PDF，以及多页 PDF 按指定 DPI 导出高清 PNG / 多页 TIFF
 - **实用工具箱**：
@@ -23,7 +40,7 @@
 
 ## 安装方式
 
-1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRight/releases) 下载最新 `SuperRight.dmg`。
+1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRightClick/releases) 下载最新 `SuperRight.dmg`。
 2. 双击打开并将 `SuperRight.app` 拖入 `Applications`。
 3. 首次打开 **SuperRight**，在 **系统设置 → 通用 → 登录项与扩展 → 访达扩展** 中勾选 **SuperRight 访达扩展** 即可使用。
 
