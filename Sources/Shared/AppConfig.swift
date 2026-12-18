@@ -82,6 +82,7 @@ public struct FeatureToggles: Codable, Equatable {
     public var fileHash: Bool = true
     public var imageConvert: Bool = true
     public var folderIcon: Bool = true
+    public var batchRename: Bool = true
     public var clipboardHistory: Bool = true
 
     public init(
@@ -97,6 +98,7 @@ public struct FeatureToggles: Codable, Equatable {
         fileHash: Bool = true,
         imageConvert: Bool = true,
         folderIcon: Bool = true,
+        batchRename: Bool = true,
         clipboardHistory: Bool = true
     ) {
         self.newFile = newFile
@@ -111,6 +113,7 @@ public struct FeatureToggles: Codable, Equatable {
         self.fileHash = fileHash
         self.imageConvert = imageConvert
         self.folderIcon = folderIcon
+        self.batchRename = batchRename
         self.clipboardHistory = clipboardHistory
     }
 
@@ -128,6 +131,7 @@ public struct FeatureToggles: Codable, Equatable {
         fileHash = try c.decodeIfPresent(Bool.self, forKey: .fileHash) ?? true
         imageConvert = try c.decodeIfPresent(Bool.self, forKey: .imageConvert) ?? true
         folderIcon = try c.decodeIfPresent(Bool.self, forKey: .folderIcon) ?? true
+        batchRename = try c.decodeIfPresent(Bool.self, forKey: .batchRename) ?? true
         clipboardHistory = try c.decodeIfPresent(Bool.self, forKey: .clipboardHistory) ?? true
     }
 }

@@ -45,10 +45,12 @@ swiftc \
   "$ROOT_DIR/Sources/Shared/AppConfig.swift" \
   "$ROOT_DIR/Sources/Shared/FileActions.swift" \
   "$ROOT_DIR/Sources/Shared/FormatConverter.swift" \
+  "$ROOT_DIR/Sources/Shared/BatchRenamer.swift" \
   "$ROOT_DIR/Sources/Shared/ActionBridge.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardManager.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardHistoryView.swift" \
   "$ROOT_DIR/Sources/HostApp/ConvertSheetView.swift" \
+  "$ROOT_DIR/Sources/HostApp/BatchRenameSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/SettingsView.swift" \
   "$ROOT_DIR/Sources/HostApp/main.swift" \
   -o "$APP_BUNDLE/Contents/MacOS/SuperRight"
@@ -110,6 +112,7 @@ if [[ "${1:-}" == "run" ]]; then
   pkill -x SuperRight 2>/dev/null || true
   rm -rf /Applications/SuperRight.app
   cp -R "$APP_BUNDLE" /Applications/SuperRight.app
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/SuperRight.app || true
   pluginkit -a /Applications/SuperRight.app/Contents/PlugIns/SuperRightFinderSync.appex || true
   pluginkit -e use -i com.superright.app.FinderSync || true
   killall Finder || true

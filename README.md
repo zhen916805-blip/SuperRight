@@ -1,17 +1,17 @@
 <p align="center">
-  <img src="Resources/AppIconSource.png" width="128" height="128" alt="超级右键 SuperRightClick 图标" />
+  <img src="Resources/AppIconSource.png" width="128" height="128" alt="SuperRight 图标" />
 </p>
 
-<h1 align="center">超级右键 (SuperRightClick)</h1>
+<h1 align="center">SuperRight</h1>
 
 <p align="center">
-  极简轻量化的原生 macOS 访达（Finder）右键增强工具 · 专业格式转换 · 剪贴板历史<br/>
-  纯 Swift + SwiftUI + FinderSync Extension 编写，零 Electron、零后台轮询
+  极简轻量化的原生 macOS 访达（Finder）右键增强工具 · 批量重命名 · 专业格式转换 · 剪贴板历史<br/>
+  纯 Swift + SwiftUI + FinderSync Extension 编写，零 Electron、零后台轮询、极低内存占用
 </p>
 
 <p align="center">
-  <a href="https://github.com/zhen916805-blip/SuperRightClick/releases">
-    <img src="https://img.shields.io/github/v/release/zhen916805-blip/SuperRightClick?label=Download%20DMG&color=2F80ED" alt="Latest Release" />
+  <a href="https://github.com/zhen916805-blip/SuperRight/releases">
+    <img src="https://img.shields.io/github/v/release/zhen916805-blip/SuperRight?label=Download%20DMG&color=2F80ED" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/macOS-14.0%2B-black?logo=apple" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Swift-Native-F05138?logo=swift&logoColor=white" alt="Native Swift" />
@@ -19,28 +19,26 @@
 
 ---
 
-## 核心功能（v1.2.1）
+## 核心功能（v1.3.0）
 
-- **右键新建文件**：支持 TXT、Markdown、JSON、Word/Excel/PPT、Shell、Python 等常见格式，支持导入自定义模板。
-- **复制绝对路径 / 文件名**：一键复制单选或多选文件/文件夹的完整绝对路径与文件名，全面支持外置磁盘目录。
-- **文件剪切与粘贴**：补齐 macOS 原生缺失的右键剪切与粘贴体验。
-- **常用目录管理**：支持一键「发送到」「复制到」预设目录，以及「常用目录直达」。
-- **快捷打开工具**：自动检测已安装的终端（Terminal、iTerm2）与编辑器（VS Code、Cursor、Sublime Text 等），展示真实应用图标。
-- **专业格式转换（自定义 DPI / 清晰度）**：参考 ImageMagick 转换体验，基于 macOS 原生 `CoreGraphics + ImageIO + PDFKit` 实现零依赖高清转换：
+- **批量重命名（实时预览 + 一键撤销）**：
+  - 4 种核心模式：**统一命名 + 自动编号**（支持起始编号、补零位数、日期前缀、排序依据）、**查找与替换**（支持大小写/正则）、**添加前缀 / 后缀**、**文件名规范化**（空格转 `_`/`-`、大小写转换）
+  - 默认保护文件扩展名、实时重名冲突与非法字符拦截、循环改名安全中转、支持一键撤销本次操作
+- **专业格式转换（自定义 DPI / 清晰度）**：基于 macOS 原生 `CoreGraphics + ImageIO + PDFKit` 实现零依赖高清转换：
   - 支持 **Word (`.docx`/`.doc`/`.rtf`) ↔ PDF** 双向互转，以及 **PNG / TIFF / JPG / HEIC / PDF / ICNS** 互转
   - 支持精确选择 **DPI（72 / 150 / 300 / 600 或自定义）**、**清晰度质量滑块（60%–100%）**、**TIFF LZW 无损压缩** 与 **像素缩放**
   - 支持多张图片一键合并为多页 PDF，以及多页 PDF 按指定 DPI 导出高清 PNG / 多页 TIFF
-- **实用工具箱**：
-  - 彻底删除（跳过废纸篓，带二次确认）
-  - 隐藏 / 显示所选文件
-  - 计算文件哈希值（MD5 / SHA1 / SHA256 / SHA512，支持一键复制）
-  - 自定义文件夹图标（6 款预设配色 + 恢复默认）
+- **右键新建文件**：支持 TXT、Markdown、JSON、Word/Excel/PPT、Shell、Python 等常见格式，支持导入自定义模板。
+- **复制绝对路径 / 文件名**：一键复制单选或多选文件/文件夹的完整绝对路径与文件名，全面支持外置磁盘目录。
+- **文件剪切与粘贴 / 常用目录管理**：补齐右键剪切粘贴，支持一键「发送到」「复制到」及「常用目录直达」。
+- **快捷打开工具**：自动检测已安装的终端（Terminal、iTerm2）与编辑器（VS Code、Cursor、Sublime Text 等），展示真实应用图标。
+- **实用工具箱**：彻底删除（带确认）、隐藏/显示文件、文件哈希值计算（MD5 / SHA1 / SHA256 / SHA512）、自定义文件夹图标。
 - **剪贴板历史记录**：轻量记录最近 50 条复制文本，支持顶部菜单栏快速回溯、搜索与置顶收藏。
 - **彩色高清右键菜单图标**：深色/浅色模式均清晰鲜艳，内存缓存零额外开销。
 
 ## 安装方式
 
-1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRightClick/releases) 下载最新 `SuperRight.dmg`。
+1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRight/releases) 下载最新 `SuperRight.dmg`。
 2. 双击打开并将 `SuperRight.app` 拖入 `Applications`。
 3. 首次打开 **SuperRight**，在 **系统设置 → 通用 → 登录项与扩展 → 访达扩展** 中勾选 **SuperRight 访达扩展** 即可使用。
 

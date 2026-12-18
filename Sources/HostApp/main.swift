@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var convertWindow: NSWindow?
+    private var renameWindow: NSWindow?
     private var launchedViaURL = false
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -18,6 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         _ = ClipboardManager.shared
         ActionBridge.onOpenConvertPanel = { [weak self] urls in
             self?.openConvertWindow(for: urls)
+        }
+        ActionBridge.onOpenBatchRenamePanel = { [weak self] urls in
+            self?.openBatchRenameWindow(for: urls)
         }
         setupStatusBar()
 
@@ -44,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             } else if closed === convertWindow {
                 convertWindow?.contentViewController = nil
                 convertWindow = nil
+            } else if closed === renameWindow {
+                renameWindow?.contentViewController = nil
+                renameWindow = nil
             }
         }
     }
@@ -66,12 +73,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             backing: .buffered,
             defer: false
         )
-        window.title = "超级右键 · 格式转换"
+        window.title = "SuperRight · 格式转换"
         window.contentViewController = hostingController
         window.delegate = self
         window.center()
         window.isReleasedWhenClosed = false
         convertWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func openBatchRenameWindow(for urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if let existing = renameWindow {
+            existing.contentViewController = nil
+            existing.close()
+            renameWindow = nil
+        }
+
+        let view = BatchRenameSheetView(sourceURLs: urls) { [weak self] in
+            self?.renameWindow?.close()
+        }
+        let hostingController = NSHostingController(rootView: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 660, height: 560),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "SuperRight · 批量重命名"
+        window.contentViewController = hostingController
+        window.delegate = self
+        window.center()
+        window.isReleasedWhenClosed = false
+        renameWindow = window
 
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

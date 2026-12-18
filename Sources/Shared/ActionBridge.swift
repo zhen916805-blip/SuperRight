@@ -34,6 +34,7 @@ public struct ActionRequest: Codable {
 
 public enum ActionBridge {
     public static var onOpenConvertPanel: (([URL]) -> Void)?
+    public static var onOpenBatchRenamePanel: (([URL]) -> Void)?
 
     public static func send(_ request: ActionRequest) {
         guard let data = try? JSONEncoder().encode(request) else { return }
@@ -113,6 +114,11 @@ public enum ActionBridge {
         case "openConvertPanel":
             DispatchQueue.main.async {
                 onOpenConvertPanel?(targetURLs)
+            }
+
+        case "openBatchRenamePanel":
+            DispatchQueue.main.async {
+                onOpenBatchRenamePanel?(targetURLs)
             }
 
         case "convertImage":

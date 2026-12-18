@@ -224,6 +224,7 @@ struct SettingsView: View {
                         Toggle("彻底删除（跳过废纸篓，带二次确认）", isOn: $vm.config.features.permanentDelete)
                         Toggle("隐藏 / 显示所选文件", isOn: $vm.config.features.toggleHidden)
                         Toggle("计算文件哈希值（MD5 / SHA1 / SHA256 / SHA512）", isOn: $vm.config.features.fileHash)
+                        Toggle("批量重命名（统一编号 / 查找替换 / 前后缀 / 规范化 + 一键撤销）", isOn: $vm.config.features.batchRename)
                         Toggle("格式转换（PNG / TIFF / JPG / PDF / Word，可选 DPI 与清晰度）", isOn: $vm.config.features.imageConvert)
                         Toggle("自定义文件夹图标", isOn: $vm.config.features.folderIcon)
                         Divider()
@@ -398,7 +399,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SuperRight")
                         .font(.title2.bold())
-                    Text("版本 1.2.1 · 极简轻量化 macOS 访达右键增强 + 专业格式转换")
+                    Text("版本 1.3.0 · 极简轻量化 macOS 访达右键增强工具")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -414,6 +415,7 @@ struct SettingsView: View {
                 Text("• 彻底删除、隐藏/显示文件、文件哈希值计算（MD5/SHA1/SHA256/SHA512）")
                 Text("• 图片格式转换（PNG/JPG/HEIC/TIFF/ICNS）、自定义文件夹图标")
                 Text("• 剪贴板历史记录（轻量自动记录最近 50 条文本、支持搜索/置顶收藏/菜单栏一键回溯）")
+                Text("• 批量重命名（4 种模式、实时预览、重名冲突拦截与一键撤销）")
             }
             .font(.subheadline)
             .foregroundColor(.secondary)

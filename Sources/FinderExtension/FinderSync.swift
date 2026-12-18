@@ -196,7 +196,15 @@ class FinderSync: FIFinderSync {
             menu.addItem(item)
         }
 
-        // 7. 格式转换（图片 / PDF / Word 文档，支持自定义 DPI 与清晰度）
+        // 7. 批量重命名（选中文件/文件夹时直接显示）
+        if config.features.batchRename && hasSelectedItems {
+            let renameItem = NSMenuItem(title: "批量重命名...", action: #selector(handleOpenBatchRename(_:)), keyEquivalent: "")
+            renameItem.target = self
+            renameItem.image = badgeIcon(key: "batchRename", symbol: "rectangle.and.pencil.and.ellipsis", hex: 0x0EA5E9)
+            menu.addItem(renameItem)
+        }
+
+        // 8. 格式转换（图片 / PDF / Word 文档，支持自定义 DPI 与清晰度）
         if config.features.imageConvert && selectedURLs.contains(where: { FormatConverter.isConvertible($0) }) {
             let convRoot = NSMenuItem(title: "格式转换", action: nil, keyEquivalent: "")
             convRoot.image = badgeIcon(key: "fmtConvert", symbol: "wand.and.stars", hex: 0x06B6D4)
@@ -452,6 +460,12 @@ class FinderSync: FIFinderSync {
             targetPaths: selected.map(\.path),
             toolID: tool.id
         ))
+    }
+
+    @objc private func handleOpenBatchRename(_ sender: NSMenuItem) {
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        guard !selected.isEmpty else { return }
+        ActionBridge.send(ActionRequest(kind: "openBatchRenamePanel", targetPaths: selected.map(\.path)))
     }
 
     @objc private func handleOpenConvertPanel(_ sender: NSMenuItem) {
