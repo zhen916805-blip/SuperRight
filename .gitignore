@@ -1,0 +1,7 @@
+# macOS & exFAT metadata
+.DS_Store
+._*
+*.swp
+
+# Build outputs (publish SuperRight.dmg via GitHub Releases)
+build/

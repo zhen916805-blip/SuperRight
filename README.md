@@ -1,0 +1,39 @@
+# SuperRight
+
+极简轻量化的原生 macOS 访达（Finder）右键增强工具与剪贴板历史助手，纯 **Swift + SwiftUI + FinderSync Extension** 编写，零 Electron、零后台轮询。
+
+## 核心功能（v1.1.0）
+
+- **右键新建文件**：支持 TXT、Markdown、JSON、Word/Excel/PPT、Shell、Python 等常见格式，支持导入自定义模板。
+- **复制绝对路径 / 文件名**：一键复制单选或多选文件/文件夹的完整绝对路径与文件名，全面支持外置磁盘目录。
+- **文件剪切与粘贴**：补齐 macOS 原生缺失的右键剪切与粘贴体验。
+- **常用目录管理**：支持一键「发送到」「复制到」预设目录，以及「常用目录直达」。
+- **快捷打开工具**：自动检测已安装的终端（Terminal、iTerm2）与编辑器（VS Code、Cursor、Sublime Text 等），展示真实应用图标。
+- **实用工具箱**：
+  - 彻底删除（跳过废纸篓，带二次确认）
+  - 隐藏 / 显示所选文件
+  - 计算文件哈希值（MD5 / SHA1 / SHA256 / SHA512，支持一键复制）
+  - 原生图片格式转换（PNG / JPG / HEIC / TIFF / ICNS）
+  - 自定义文件夹图标（6 款预设配色 + 恢复默认）
+- **剪贴板历史记录**：轻量记录最近 50 条复制文本，支持顶部菜单栏快速回溯、搜索与置顶收藏。
+- **彩色高清右键菜单图标**：深色/浅色模式均清晰鲜艳，内存缓存零额外开销。
+
+## 安装方式
+
+1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRight/releases) 下载最新 `SuperRight.dmg`。
+2. 双击打开并将 `SuperRight.app` 拖入 `Applications`。
+3. 首次打开 **SuperRight**，在 **系统设置 → 通用 → 登录项与扩展 → 访达扩展** 中勾选 **SuperRight 访达扩展** 即可使用。
+
+> 如从网络下载首次打开遇到“无法验证开发者”提示，可在终端执行一次：
+> ```bash
+> xattr -cr /Applications/SuperRight.app
+> ```
+
+## 本地自行编译
+
+只需系统自带 Apple Command Line Tools（无需完整 Xcode）：
+
+```bash
+chmod +x build.sh
+./build.sh run
+```
