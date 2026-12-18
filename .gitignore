@@ -5,3 +5,5 @@
 
 # Build outputs (publish SuperRight.dmg via GitHub Releases)
 build/
+Windows/bin/
+Windows/obj/

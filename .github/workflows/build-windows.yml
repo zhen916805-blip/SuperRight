@@ -1,0 +1,65 @@
+name: Build Windows Release
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Windows/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub Release tag to attach SuperRight-Windows-x64.zip (e.g. v1.3.0)'
+        required: false
+        default: 'v1.3.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish single-file SuperRight.exe (win-x64)
+        run: |
+          dotnet publish Windows/SuperRight.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o publish-win
+
+      - name: Package SuperRight-Windows-x64.zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish-win/SuperRight.exe -DestinationPath SuperRight-Windows-x64.zip -Force
+          Get-Item SuperRight-Windows-x64.zip | Select-Object Name, Length
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperRight-Windows-x64
+          path: SuperRight-Windows-x64.zip
+
+      - name: Attach Windows zip to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.release_tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = (gh release list --limit 1 --json tagName --jq '.[0].tagName')
+          }
+          if (-not [string]::IsNullOrWhiteSpace($tag)) {
+            gh release upload $tag SuperRight-Windows-x64.zip --clobber
+          }

@@ -5,16 +5,16 @@
 <h1 align="center">SuperRight</h1>
 
 <p align="center">
-  极简轻量化的原生 macOS 访达（Finder）右键增强工具 · 批量重命名 · 专业格式转换 · 剪贴板历史<br/>
-  纯 Swift + SwiftUI + FinderSync Extension 编写，零 Electron、零后台轮询、极低内存占用
+  极简轻量化的原生跨平台（macOS + Windows）右键增强工具 · 批量重命名 · 专业格式转换 · 剪贴板历史<br/>
+  macOS 原生 Swift / SwiftUI · Windows 原生 .NET 8 单文件 EXE · 零 Electron、零后台高占用
 </p>
 
 <p align="center">
   <a href="https://github.com/zhen916805-blip/SuperRight/releases">
-    <img src="https://img.shields.io/github/v/release/zhen916805-blip/SuperRight?label=Download%20DMG&color=2F80ED" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/zhen916805-blip/SuperRight?label=Download&color=2F80ED" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/macOS-14.0%2B-black?logo=apple" alt="macOS 14+" />
-  <img src="https://img.shields.io/badge/Swift-Native-F05138?logo=swift&logoColor=white" alt="Native Swift" />
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?logo=windows" alt="Windows 10/11" />
 </p>
 
 ---
@@ -38,7 +38,8 @@
 
 ## 安装方式
 
-1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRight/releases) 下载最新 `SuperRight.dmg`。
+### macOS 版
+1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRight/releases) 下载 `SuperRight.dmg`。
 2. 双击打开并将 `SuperRight.app` 拖入 `Applications`。
 3. 首次打开 **SuperRight**，在 **系统设置 → 通用 → 登录项与扩展 → 访达扩展** 中勾选 **SuperRight 访达扩展** 即可使用。
 
@@ -46,6 +47,11 @@
 > ```bash
 > xattr -cr /Applications/SuperRight.app
 > ```
+
+### Windows 版（Windows 10 / 11 · 免安装绿色单文件）
+1. 前往 [Releases](https://github.com/zhen916805-blip/SuperRight/releases) 下载 `SuperRight-Windows-x64.zip` 并解压得到 `SuperRight.exe`。
+2. 双击运行 `SuperRight.exe`，点击「**一键安装/刷新右键菜单**」（写入当前用户注册表 `HKCU`，无需管理员权限）。
+3. 平时最小化在右下角托盘静默运行（Win32 事件驱动剪贴板监听，**0.0% 空闲 CPU**）；Windows 11 如在二级菜单中看到，按 `Shift + 右键` 可直接展开经典菜单。
 
 ## 本地自行编译
 
