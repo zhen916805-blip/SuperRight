@@ -210,9 +210,7 @@ struct BatchRenameSheetView: View {
             }
 
             if let msg = statusMessage {
-                Text(msg)
-                    .font(.caption)
-                    .foregroundColor(isErrorMessage ? .red : .green)
+                FeedbackBanner(text: msg, kind: isErrorMessage ? .error : .success)
             }
 
             // Footer actions
@@ -221,6 +219,7 @@ struct BatchRenameSheetView: View {
                     Button("撤销上次重命名") {
                         performUndo()
                     }
+                    .buttonStyle(TactilePillButtonStyle(isSelected: false))
                 }
 
                 Spacer()
@@ -233,7 +232,7 @@ struct BatchRenameSheetView: View {
                 Button("执行重命名 (\(changedCount))") {
                     performRename()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(TactilePrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(hasConflicts || changedCount == 0)
             }

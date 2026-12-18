@@ -93,8 +93,7 @@ struct ConvertSheetView: View {
                                 dpiPreset = preset
                                 customDPIText = "\(preset)"
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(dpiPreset == preset ? .accentColor : .gray.opacity(0.35))
+                            .buttonStyle(TactilePillButtonStyle(isSelected: dpiPreset == preset))
                         }
 
                         Spacer()
@@ -122,7 +121,8 @@ struct ConvertSheetView: View {
                             .font(.subheadline.weight(.medium))
                         Spacer()
                         Text("\(Int(quality * 100))%")
-                            .font(.subheadline.monospacedDigit())
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .contentTransition(.numericText())
                             .foregroundColor(.accentColor)
                     }
                     Slider(value: $quality, in: 0.6...1.0, step: 0.05)
@@ -160,9 +160,7 @@ struct ConvertSheetView: View {
             }
 
             if let msg = statusMessage {
-                Text(msg)
-                    .font(.caption)
-                    .foregroundColor(.orange)
+                FeedbackBanner(text: msg, kind: .warning)
             }
 
             Spacer()
@@ -181,7 +179,7 @@ struct ConvertSheetView: View {
                 Button(isConverting ? "正在转换..." : "开始转换") {
                     runConversion()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(TactilePrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(isConverting)
             }

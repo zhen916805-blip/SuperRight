@@ -1,5 +1,5 @@
 import AppKit
-import CommonCrypto
+import CryptoKit
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -557,26 +557,18 @@ public enum FileActions {
     }
 
     private static func digestMD5(_ data: Data) -> String {
-        var digest = [UInt8](repeating: 0, count: Int(CC_MD5_DIGEST_LENGTH))
-        data.withUnsafeBytes { _ = CC_MD5($0.baseAddress, CC_LONG(data.count), &digest) }
-        return digest.map { String(format: "%02x", $0) }.joined()
+        Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func digestSHA1(_ data: Data) -> String {
-        var digest = [UInt8](repeating: 0, count: Int(CC_SHA1_DIGEST_LENGTH))
-        data.withUnsafeBytes { _ = CC_SHA1($0.baseAddress, CC_LONG(data.count), &digest) }
-        return digest.map { String(format: "%02x", $0) }.joined()
+        Insecure.SHA1.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func digestSHA256(_ data: Data) -> String {
-        var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-        data.withUnsafeBytes { _ = CC_SHA256($0.baseAddress, CC_LONG(data.count), &digest) }
-        return digest.map { String(format: "%02x", $0) }.joined()
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func digestSHA512(_ data: Data) -> String {
-        var digest = [UInt8](repeating: 0, count: Int(CC_SHA512_DIGEST_LENGTH))
-        data.withUnsafeBytes { _ = CC_SHA512($0.baseAddress, CC_LONG(data.count), &digest) }
-        return digest.map { String(format: "%02x", $0) }.joined()
+        SHA512.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

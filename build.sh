@@ -47,6 +47,7 @@ swiftc \
   "$ROOT_DIR/Sources/Shared/FormatConverter.swift" \
   "$ROOT_DIR/Sources/Shared/BatchRenamer.swift" \
   "$ROOT_DIR/Sources/Shared/ActionBridge.swift" \
+  "$ROOT_DIR/Sources/HostApp/DesignSystem.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardManager.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardHistoryView.swift" \
   "$ROOT_DIR/Sources/HostApp/ConvertSheetView.swift" \

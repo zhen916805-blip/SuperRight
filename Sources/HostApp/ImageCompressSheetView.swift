@@ -41,26 +41,26 @@ struct ImageCompressSheetView: View {
                 Text("常用瘦身预设")
                     .font(.subheadline.weight(.medium))
                 HStack(spacing: 8) {
-                    Button("微信 / PPT (1920px · 80%)") {
+                    Button("微信 / PPT") {
                         maxDimension = 1920
                         quality = 0.80
                         convertPngToJpg = true
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TactilePillButtonStyle(isSelected: maxDimension == 1920 && Int(quality * 100) == 80 && convertPngToJpg))
 
-                    Button("轻量网页 (1280px · 75%)") {
+                    Button("轻量网页") {
                         maxDimension = 1280
                         quality = 0.75
                         convertPngToJpg = true
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TactilePillButtonStyle(isSelected: maxDimension == 1280 && Int(quality * 100) == 75 && convertPngToJpg))
 
-                    Button("原尺寸轻压 (85%)") {
+                    Button("原尺寸轻压") {
                         maxDimension = 0
                         quality = 0.85
                         convertPngToJpg = false
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TactilePillButtonStyle(isSelected: maxDimension == 0 && Int(quality * 100) == 85 && !convertPngToJpg))
                 }
             }
 
@@ -86,7 +86,8 @@ struct ImageCompressSheetView: View {
                         .font(.subheadline.weight(.medium))
                     Spacer()
                     Text("\(Int(quality * 100))%")
-                        .font(.subheadline.monospacedDigit())
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .contentTransition(.numericText())
                         .foregroundColor(.accentColor)
                 }
                 Slider(value: $quality, in: 0.5...0.95, step: 0.05)
@@ -96,9 +97,7 @@ struct ImageCompressSheetView: View {
                 .font(.subheadline)
 
             if let summary = resultSummary {
-                Text(summary)
-                    .font(.caption)
-                    .foregroundColor(.green)
+                FeedbackBanner(text: summary, kind: .success)
             }
 
             Spacer()
@@ -116,7 +115,7 @@ struct ImageCompressSheetView: View {
                 Button(isRunning ? "正在压缩..." : "开始瘦身") {
                     runCompress()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(TactilePrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(isRunning)
             }

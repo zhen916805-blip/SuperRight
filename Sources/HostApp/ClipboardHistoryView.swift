@@ -58,14 +58,29 @@ struct ClipboardHistoryView: View {
 
                             Spacer()
 
-                            Button(copiedID == entry.id ? "已复制" : "复制") {
+                            Button {
                                 manager.copyToPasteboard(entry)
-                                copiedID = entry.id
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    copiedID = entry.id
+                                }
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                    if copiedID == entry.id { copiedID = nil }
+                                    if copiedID == entry.id {
+                                        withAnimation(.easeOut(duration: 0.16)) {
+                                            copiedID = nil
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: copiedID == entry.id ? "checkmark" : "doc.on.doc")
+                                        .font(.caption2.weight(.semibold))
+                                    Text(copiedID == entry.id ? "已复制" : "复制")
                                 }
                             }
-                            .controlSize(.small)
+                            .buttonStyle(TactilePillButtonStyle(
+                                isSelected: copiedID == entry.id,
+                                accent: .green
+                            ))
 
                             Button(role: .destructive) {
                                 manager.remove(entry)

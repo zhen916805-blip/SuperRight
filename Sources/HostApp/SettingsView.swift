@@ -183,7 +183,7 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         VStack(alignment: .leading, spacing: 14) {
-            GroupBox("访达扩展状态") {
+            SurfaceCard("访达扩展状态") {
                 HStack(spacing: 12) {
                     Image(systemName: vm.isExtensionEnabled ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .foregroundColor(vm.isExtensionEnabled ? .green : .orange)
@@ -202,14 +202,16 @@ struct SettingsView: View {
                     Button("一键启用") {
                         vm.enableFinderExtension()
                     }
+                    .buttonStyle(TactilePrimaryButtonStyle())
+
                     Button("系统设置") {
                         vm.openSystemExtensionSettings()
                     }
+                    .buttonStyle(TactilePillButtonStyle())
                 }
-                .padding(8)
             }
 
-            GroupBox("右键菜单功能开关") {
+            SurfaceCard("右键菜单功能开关") {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         Toggle("右键新建文件（常用格式 + 自定义模板）", isOn: $vm.config.features.newFile)
@@ -401,7 +403,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SuperRight")
                         .font(.title2.bold())
-                    Text("版本 1.4.0 · 极简轻量化 macOS 访达右键增强工具")
+                    Text("版本 1.4.1 · 极简轻量化 macOS 访达右键增强工具")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
