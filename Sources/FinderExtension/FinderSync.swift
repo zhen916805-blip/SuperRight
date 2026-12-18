@@ -211,9 +211,10 @@ class FinderSync: FIFinderSync {
             convSub.addItem(.separator())
 
             let quickFormats: [(String, TargetConvertFormat, UInt32)] = [
+                ("一键转为 PDF (Word/图片均支持)", .pdf, 0xEF4444),
+                ("一键转为 Word (.docx)", .docx, 0x2B579A),
                 ("一键转为 PNG (300 DPI)", .png, 0x3B82F6),
                 ("一键转为 TIFF (300 DPI · LZW)", .tiff, 0x10B981),
-                ("一键转为 PDF (支持多图合并)", .pdf, 0xEF4444),
                 ("一键转为 JPG (95% 高清)", .jpg, 0xF59E0B),
                 ("一键转为 HEIC", .heic, 0x06B6D4),
                 ("一键转为 macOS 图标 (ICNS)", .icns, 0x6366F1),
@@ -461,7 +462,7 @@ class FinderSync: FIFinderSync {
     }
 
     @objc private func handleConvertImage(_ sender: NSMenuItem) {
-        let quickOrder: [TargetConvertFormat] = [.png, .tiff, .pdf, .jpg, .heic, .icns]
+        let quickOrder: [TargetConvertFormat] = [.pdf, .docx, .png, .tiff, .jpg, .heic, .icns]
         let idx = sender.tag
         guard idx >= 0, idx < quickOrder.count else { return }
         let selected = FIFinderSyncController.default().selectedItemURLs() ?? []

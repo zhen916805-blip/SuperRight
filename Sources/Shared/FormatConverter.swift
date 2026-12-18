@@ -9,6 +9,7 @@ public enum TargetConvertFormat: String, CaseIterable, Codable, Identifiable {
     case tiff = "tiff"
     case jpg = "jpg"
     case pdf = "pdf"
+    case docx = "docx"
     case heic = "heic"
     case icns = "icns"
 
@@ -20,6 +21,7 @@ public enum TargetConvertFormat: String, CaseIterable, Codable, Identifiable {
         case .tiff: return "TIFF (科研/印刷级)"
         case .jpg: return "JPG (高兼容压缩)"
         case .pdf: return "PDF (文档/多图合并)"
+        case .docx: return "Word 文档 (.docx)"
         case .heic: return "HEIC (高效体积小)"
         case .icns: return "ICNS (macOS 图标)"
         }
@@ -112,7 +114,15 @@ public enum FormatConverter {
 
             if ext == "pdf" {
                 if options.format == .pdf {
-                    // Re-render or skip
+                    continue
+                }
+                if options.format == .docx {
+                    let dest = uniqueURL(in: dir, baseName: base, ext: "docx")
+                    if convertPDFToDocx(source: src, destination: dest) {
+                        outputs.append(dest)
+                    } else {
+                        lastError = "PDF 转 Word 失败：\(src.lastPathComponent)"
+                    }
                     continue
                 }
                 let pdfOutputs = renderPDF(src, to: options, in: dir, baseName: base)
@@ -122,7 +132,15 @@ public enum FormatConverter {
                     outputs.append(contentsOf: pdfOutputs)
                 }
             } else if docExts.contains(ext) {
-                if options.format == .pdf {
+                if options.format == .docx {
+                    if ext == "docx" { continue }
+                    let dest = uniqueURL(in: dir, baseName: base, ext: "docx")
+                    if convertDocumentToDocx(source: src, destination: dest) {
+                        outputs.append(dest)
+                    } else {
+                        lastError = "文档转 Word 失败：\(src.lastPathComponent)"
+                    }
+                } else if options.format == .pdf {
                     let dest = uniqueURL(in: dir, baseName: base, ext: "pdf")
                     if convertDocumentToPDF(source: src, destination: dest) {
                         outputs.append(dest)
@@ -329,6 +347,83 @@ public enum FormatConverter {
             DispatchQueue.main.sync { work() }
         }
         return success && FileManager.default.fileExists(atPath: destination.path)
+    }
+
+    // MARK: - PDF -> Word (.docx) (Native PDFKit rich text + AppKit OfficeOpenXML)
+    private static func convertPDFToDocx(source: URL, destination: URL) -> Bool {
+        guard let pdfDoc = PDFDocument(url: source), pdfDoc.pageCount > 0 else {
+            return false
+        }
+
+        let combined = NSMutableAttributedString()
+        let pageBreak = NSAttributedString(string: "\u{000C}")
+        let newline = NSAttributedString(string: "\n")
+
+        for i in 0..<pdfDoc.pageCount {
+            guard let page = pdfDoc.page(at: i) else { continue }
+            if i > 0 {
+                combined.append(pageBreak)
+            }
+            if let attr = page.attributedString, attr.length > 0 {
+                combined.append(attr)
+                combined.append(newline)
+            } else if let plain = page.string, !plain.isEmpty {
+                let fallback = NSAttributedString(
+                    string: plain + "\n",
+                    attributes: [.font: NSFont.systemFont(ofSize: 11)]
+                )
+                combined.append(fallback)
+            }
+        }
+
+        if combined.length == 0 {
+            let notice = NSAttributedString(
+                string: "（该 PDF 为纯扫描图片，未检测到可选中文字层）",
+                attributes: [.font: NSFont.systemFont(ofSize: 12)]
+            )
+            combined.append(notice)
+        }
+
+        do {
+            let range = NSRange(location: 0, length: combined.length)
+            let data = try combined.data(
+                from: range,
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML]
+            )
+            try data.write(to: destination, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    // MARK: - Other Doc (.doc/.rtf/.html/.txt) -> Word (.docx)
+    private static func convertDocumentToDocx(source: URL, destination: URL) -> Bool {
+        let ext = source.pathExtension.lowercased()
+        let docType: NSAttributedString.DocumentType
+        switch ext {
+        case "doc": docType = .docFormat
+        case "rtf": docType = .rtf
+        case "html", "htm": docType = .html
+        default: docType = .plain
+        }
+        guard let attrStr = try? NSAttributedString(
+            url: source,
+            options: [.documentType: docType],
+            documentAttributes: nil
+        ) else { return false }
+
+        do {
+            let range = NSRange(location: 0, length: attrStr.length)
+            let data = try attrStr.data(
+                from: range,
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML]
+            )
+            try data.write(to: destination, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     // MARK: - Pure Swift ICNS Writer

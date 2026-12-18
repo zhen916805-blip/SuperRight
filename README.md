@@ -19,7 +19,7 @@
 
 ---
 
-## 核心功能（v1.2.0）
+## 核心功能（v1.2.1）
 
 - **右键新建文件**：支持 TXT、Markdown、JSON、Word/Excel/PPT、Shell、Python 等常见格式，支持导入自定义模板。
 - **复制绝对路径 / 文件名**：一键复制单选或多选文件/文件夹的完整绝对路径与文件名，全面支持外置磁盘目录。
@@ -27,7 +27,7 @@
 - **常用目录管理**：支持一键「发送到」「复制到」预设目录，以及「常用目录直达」。
 - **快捷打开工具**：自动检测已安装的终端（Terminal、iTerm2）与编辑器（VS Code、Cursor、Sublime Text 等），展示真实应用图标。
 - **专业格式转换（自定义 DPI / 清晰度）**：参考 ImageMagick 转换体验，基于 macOS 原生 `CoreGraphics + ImageIO + PDFKit` 实现零依赖高清转换：
-  - 支持 **PNG / TIFF / JPG / HEIC / PDF / Word (`.docx`/`.rtf`/`.txt`) / ICNS** 互转
+  - 支持 **Word (`.docx`/`.doc`/`.rtf`) ↔ PDF** 双向互转，以及 **PNG / TIFF / JPG / HEIC / PDF / ICNS** 互转
   - 支持精确选择 **DPI（72 / 150 / 300 / 600 或自定义）**、**清晰度质量滑块（60%–100%）**、**TIFF LZW 无损压缩** 与 **像素缩放**
   - 支持多张图片一键合并为多页 PDF，以及多页 PDF 按指定 DPI 导出高清 PNG / 多页 TIFF
 - **实用工具箱**：

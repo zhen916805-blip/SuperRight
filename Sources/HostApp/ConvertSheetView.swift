@@ -76,7 +76,7 @@ struct ConvertSheetView: View {
             }
 
             // DPI selector
-            if targetFormat != .icns {
+            if targetFormat != .icns && targetFormat != .docx {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("分辨率（DPI）")
@@ -136,7 +136,7 @@ struct ConvertSheetView: View {
             }
 
             // Image scale (when converting images)
-            if !hasPDFInput && !hasDocInput && targetFormat != .icns {
+            if !hasPDFInput && !hasDocInput && targetFormat != .icns && targetFormat != .docx {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text("像素尺寸缩放")
