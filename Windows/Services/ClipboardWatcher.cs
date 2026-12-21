@@ -87,6 +87,21 @@ public sealed class ClipboardWatcher : NativeWindow, IDisposable
         Clipboard.SetText(entry.Content);
     }
 
+    public void TogglePin(ClipboardEntry entry)
+    {
+        entry.IsPinned = !entry.IsPinned;
+        SortAndTrim();
+        Save();
+        HistoryChanged?.Invoke();
+    }
+
+    public void RemoveEntry(ClipboardEntry entry)
+    {
+        Entries.Remove(entry);
+        Save();
+        HistoryChanged?.Invoke();
+    }
+
     public void ClearUnpinned()
     {
         Entries.RemoveAll(e => !e.IsPinned);

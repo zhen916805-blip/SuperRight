@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using SuperRight.Models;
@@ -100,6 +103,132 @@ public static class FileActions
         {
             Clipboard.SetText(sha256);
         }
+    }
+
+    public static void MoveToDirectory(string sourcePath, string destDir)
+    {
+        if (!Directory.Exists(destDir)) return;
+        if (File.Exists(sourcePath))
+        {
+            var dest = UniquePath(destDir, Path.GetFileNameWithoutExtension(sourcePath), Path.GetExtension(sourcePath).TrimStart('.'));
+            File.Move(sourcePath, dest);
+        }
+        else if (Directory.Exists(sourcePath))
+        {
+            var name = Path.GetFileName(sourcePath.TrimEnd('\\', '/'));
+            var dest = UniquePath(destDir, name, "");
+            Directory.Move(sourcePath, dest);
+        }
+    }
+
+    public static void CopyToDirectory(string sourcePath, string destDir)
+    {
+        if (!Directory.Exists(destDir)) return;
+        if (File.Exists(sourcePath))
+        {
+            var dest = UniquePath(destDir, Path.GetFileNameWithoutExtension(sourcePath), Path.GetExtension(sourcePath).TrimStart('.'));
+            File.Copy(sourcePath, dest);
+        }
+        else if (Directory.Exists(sourcePath))
+        {
+            var name = Path.GetFileName(sourcePath.TrimEnd('\\', '/'));
+            var dest = UniquePath(destDir, name, "");
+            CopyDirectoryRecursive(sourcePath, dest);
+        }
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string destDir)
+    {
+        Directory.CreateDirectory(destDir);
+        foreach (var file in Directory.GetFiles(sourceDir))
+            File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), overwrite: true);
+        foreach (var sub in Directory.GetDirectories(sourceDir))
+            CopyDirectoryRecursive(sub, Path.Combine(destDir, Path.GetFileName(sub)));
+    }
+
+    public static void OpenDirectory(string dirPath)
+    {
+        if (!Directory.Exists(dirPath)) return;
+        try { Process.Start("explorer.exe", $"\"{dirPath}\""); } catch { }
+    }
+
+    public static readonly (string Id, string Title, Color Color)[] FolderColorPresets =
+    [
+        ("blue", "深海蓝 · 代码", Color.FromArgb(36, 115, 235)),
+        ("purple", "优雅紫 · 设计", Color.FromArgb(133, 77, 224)),
+        ("green", "翡翠绿 · 项目", Color.FromArgb(41, 173, 112)),
+        ("orange", "暖阳橙 · 媒体", Color.FromArgb(242, 128, 41)),
+        ("red", "警示红 · 重要", Color.FromArgb(224, 61, 71)),
+        ("gray", "石墨灰 · 归档", Color.FromArgb(92, 102, 117)),
+    ];
+
+    public static void ApplyFolderIcon(string folderPath, string presetId)
+    {
+        if (!Directory.Exists(folderPath)) return;
+        var preset = FolderColorPresets.FirstOrDefault(p => p.Id == presetId);
+        if (string.IsNullOrEmpty(preset.Id)) return;
+
+        var iconDir = Path.Combine(ConfigStore.AppDataDir, "FolderIcons");
+        Directory.CreateDirectory(iconDir);
+        var icoPath = Path.Combine(iconDir, $"folder_{preset.Id}.ico");
+        if (!File.Exists(icoPath))
+            WriteColoredFolderIco(icoPath, preset.Color);
+
+        var iniPath = Path.Combine(folderPath, "desktop.ini");
+        if (File.Exists(iniPath))
+            File.SetAttributes(iniPath, FileAttributes.Normal);
+
+        File.WriteAllText(iniPath, $"[.ShellClassInfo]\r\nIconResource={icoPath},0\r\n");
+        File.SetAttributes(iniPath, FileAttributes.Hidden | FileAttributes.System);
+        var dirAttrs = File.GetAttributes(folderPath);
+        File.SetAttributes(folderPath, dirAttrs | FileAttributes.ReadOnly);
+    }
+
+    public static void ResetFolderIcon(string folderPath)
+    {
+        if (!Directory.Exists(folderPath)) return;
+        var iniPath = Path.Combine(folderPath, "desktop.ini");
+        if (File.Exists(iniPath))
+        {
+            File.SetAttributes(iniPath, FileAttributes.Normal);
+            File.Delete(iniPath);
+        }
+        var dirAttrs = File.GetAttributes(folderPath);
+        File.SetAttributes(folderPath, dirAttrs & ~FileAttributes.ReadOnly);
+    }
+
+    private static void WriteColoredFolderIco(string icoPath, Color baseColor)
+    {
+        using var bmp = new Bitmap(64, 64, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            var dark = ControlPaint.Dark(baseColor, 0.15f);
+            using var backBrush = new SolidBrush(dark);
+            using var frontBrush = new SolidBrush(baseColor);
+            g.FillRectangle(backBrush, 6, 12, 24, 14);
+            g.FillRectangle(backBrush, 6, 18, 52, 36);
+            g.FillRectangle(frontBrush, 6, 22, 52, 34);
+        }
+        using var pngStream = new MemoryStream();
+        bmp.Save(pngStream, ImageFormat.Png);
+        var png = pngStream.ToArray();
+
+        using var fs = File.Create(icoPath);
+        using var bw = new BinaryWriter(fs);
+        bw.Write((ushort)0); // reserved
+        bw.Write((ushort)1); // ICO
+        bw.Write((ushort)1); // count
+        bw.Write((byte)64);  // width
+        bw.Write((byte)64);  // height
+        bw.Write((byte)0);   // colors
+        bw.Write((byte)0);   // reserved
+        bw.Write((ushort)1); // planes
+        bw.Write((ushort)32); // bpp
+        bw.Write((uint)png.Length);
+        bw.Write((uint)22);  // offset
+        bw.Write(png);
     }
 
     public static string? CleanZip(string targetPath)

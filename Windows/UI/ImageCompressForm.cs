@@ -21,6 +21,16 @@ public sealed class ImageCompressForm : Form
         MaximizeBox = false;
         Font = new Font("Microsoft YaHei UI", 9.5f);
 
+        _dimCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        _dimCombo.Items.AddRange(new object[] { "保持原尺寸", "2560 px (2K)", "1920 px (推荐)", "1280 px (轻量)", "800 px (极小)" });
+        _dimCombo.SelectedIndex = 2;
+
+        _qualityBar = new TrackBar { Minimum = 50, Maximum = 95, Value = 80, TickFrequency = 5, Width = 200 };
+        _qualityLabel = new Label { Text = "80%", AutoSize = true, Padding = new Padding(4, 6, 0, 0) };
+        _qualityBar.ValueChanged += (_, _) => _qualityLabel.Text = $"{_qualityBar.Value}%";
+
+        _pngToJpgCheck = new CheckBox { Text = "将 PNG 转为 JPG 以大幅减小体积", Checked = true, AutoSize = true, Margin = new Padding(0, 8, 0, 10) };
+
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 2, RowCount = 6 };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -36,21 +46,14 @@ public sealed class ImageCompressForm : Form
         root.Controls.Add(presetBar, 0, 0);
 
         root.Controls.Add(new Label { Text = "最大边长：", AutoSize = true, Padding = new Padding(0, 6, 0, 0) }, 0, 1);
-        _dimCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-        _dimCombo.Items.AddRange(new object[] { "保持原尺寸", "2560 px (2K)", "1920 px (推荐)", "1280 px (轻量)", "800 px (极小)" });
-        _dimCombo.SelectedIndex = 2;
         root.Controls.Add(_dimCombo, 1, 1);
 
         root.Controls.Add(new Label { Text = "压缩质量：", AutoSize = true, Padding = new Padding(0, 6, 0, 0) }, 0, 2);
         var qPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-        _qualityBar = new TrackBar { Minimum = 50, Maximum = 95, Value = 80, TickFrequency = 5, Width = 200 };
-        _qualityLabel = new Label { Text = "80%", AutoSize = true, Padding = new Padding(4, 6, 0, 0) };
-        _qualityBar.ValueChanged += (_, _) => _qualityLabel.Text = $"{_qualityBar.Value}%";
         qPanel.Controls.Add(_qualityBar);
         qPanel.Controls.Add(_qualityLabel);
         root.Controls.Add(qPanel, 1, 2);
 
-        _pngToJpgCheck = new CheckBox { Text = "将 PNG 转为 JPG 以大幅减小体积", Checked = true, AutoSize = true, Margin = new Padding(0, 8, 0, 10) };
         root.SetColumnSpan(_pngToJpgCheck, 2);
         root.Controls.Add(_pngToJpgCheck, 0, 3);
 

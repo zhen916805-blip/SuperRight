@@ -32,6 +32,8 @@ internal static class Program
         string action = GetArg(args, "--action") ?? "";
         string target = GetArg(args, "--target") ?? "";
         string template = GetArg(args, "--template") ?? "txt";
+        string dest = GetArg(args, "--dest") ?? "";
+        string preset = GetArg(args, "--preset") ?? "";
 
         switch (action)
         {
@@ -91,6 +93,26 @@ internal static class Program
 
             case "clean-zip":
                 FileActions.CleanZip(target);
+                break;
+
+            case "jump-dir":
+                FileActions.OpenDirectory(dest);
+                break;
+
+            case "move-to":
+                FileActions.MoveToDirectory(target, dest);
+                break;
+
+            case "copy-to":
+                FileActions.CopyToDirectory(target, dest);
+                break;
+
+            case "folder-icon":
+                FileActions.ApplyFolderIcon(target, preset);
+                break;
+
+            case "reset-folder-icon":
+                FileActions.ResetFolderIcon(target);
                 break;
         }
     }

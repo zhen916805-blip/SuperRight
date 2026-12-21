@@ -5,6 +5,7 @@ namespace SuperRight.Services;
 
 /// <summary>
 /// Registers cascading SuperRight context menus under HKCU\Software\Classes (no Admin/UAC required).
+/// Full feature parity with macOS SuperRight.
 /// </summary>
 public static class RegistryMenuInstaller
 {
@@ -29,13 +30,13 @@ public static class RegistryMenuInstaller
         Uninstall();
 
         // 1. Directory Background (empty space inside folder / Desktop)
-        InstallScope(TargetScopes[0], exePath, "%V", isFileOrItem: false, config);
+        InstallScope(TargetScopes[0], exePath, "%V", isFileOrItem: false, isFolderItem: false, config);
 
         // 2. Directory item (right-click a folder)
-        InstallScope(TargetScopes[1], exePath, "%1", isFileOrItem: true, config);
+        InstallScope(TargetScopes[1], exePath, "%1", isFileOrItem: true, isFolderItem: true, config);
 
         // 3. Any file (right-click a file)
-        InstallScope(TargetScopes[2], exePath, "%1", isFileOrItem: true, config);
+        InstallScope(TargetScopes[2], exePath, "%1", isFileOrItem: true, isFolderItem: false, config);
     }
 
     public static bool IsWin11ClassicMenuEnabled()
@@ -70,7 +71,7 @@ public static class RegistryMenuInstaller
         }
     }
 
-    private static void InstallScope(string baseKeyPath, string exePath, string pathArg, bool isFileOrItem, SuperRightConfig config)
+    private static void InstallScope(string baseKeyPath, string exePath, string pathArg, bool isFileOrItem, bool isFolderItem, SuperRightConfig config)
     {
         using var root = Registry.CurrentUser.CreateSubKey(baseKeyPath);
         root.SetValue("MUIVerb", "SuperRight");
@@ -79,7 +80,7 @@ public static class RegistryMenuInstaller
 
         var shellPath = $@"{baseKeyPath}\shell";
 
-        // 01: 新建文件 (cascading submenu)
+        // 01: 新建文件
         using (var newRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\01_NewFile"))
         {
             newRoot.SetValue("MUIVerb", "新建文件");
@@ -96,67 +97,118 @@ public static class RegistryMenuInstaller
             }
         }
 
-        // 02: 复制绝对路径
-        AddLeafCommand(
-            $@"{shellPath}\02_CopyPath",
-            "复制绝对路径",
-            $"\"{exePath}\" --action copy-path --target \"{pathArg}\""
-        );
+        // 02: 复制绝对路径 & 复制文件名
+        AddLeafCommand($@"{shellPath}\02_CopyPath", "复制绝对路径", $"\"{exePath}\" --action copy-path --target \"{pathArg}\"");
+        AddLeafCommand($@"{shellPath}\03_CopyName", "复制文件名", $"\"{exePath}\" --action copy-name --target \"{pathArg}\"");
 
-        // 03: 复制文件名
-        AddLeafCommand(
-            $@"{shellPath}\03_CopyName",
-            "复制文件名",
-            $"\"{exePath}\" --action copy-name --target \"{pathArg}\""
-        );
+        // 04: 常用目录直达 (all scopes)
+        if (config.FavoriteDirectories.Count > 0)
+        {
+            using var jumpRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\04_FavJump");
+            jumpRoot.SetValue("MUIVerb", "常用目录");
+            jumpRoot.SetValue("SubCommands", "");
+            int idx = 1;
+            foreach (var fav in config.FavoriteDirectories)
+            {
+                AddLeafCommand(
+                    $@"{shellPath}\04_FavJump\shell\{idx:D2}_fav",
+                    fav.Name,
+                    $"\"{exePath}\" --action jump-dir --dest \"{fav.Path}\""
+                );
+                idx++;
+            }
+        }
 
-        // 04: 快捷打开终端 / 编辑器
-        using (var openRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\04_QuickOpen"))
+        // 05: 快捷打开终端 / 编辑器
+        using (var openRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\05_QuickOpen"))
         {
             openRoot.SetValue("MUIVerb", "快捷打开");
             openRoot.SetValue("SubCommands", "");
-            AddLeafCommand($@"{shellPath}\04_QuickOpen\shell\01_WT", "用终端打开", $"\"{exePath}\" --action open-terminal --target \"{pathArg}\"");
-            AddLeafCommand($@"{shellPath}\04_QuickOpen\shell\02_Code", "用 VS Code 打开", $"\"{exePath}\" --action open-vscode --target \"{pathArg}\"");
-            AddLeafCommand($@"{shellPath}\04_QuickOpen\shell\03_Cursor", "用 Cursor 打开", $"\"{exePath}\" --action open-cursor --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\05_QuickOpen\shell\01_WT", "用终端打开", $"\"{exePath}\" --action open-terminal --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\05_QuickOpen\shell\02_Code", "用 VS Code 打开", $"\"{exePath}\" --action open-vscode --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\05_QuickOpen\shell\03_Cursor", "用 Cursor 打开", $"\"{exePath}\" --action open-cursor --target \"{pathArg}\"");
         }
 
         if (isFileOrItem)
         {
-            // 05: 批量重命名
-            AddLeafCommand(
-                $@"{shellPath}\05_BatchRename",
-                "批量重命名...",
-                $"\"{exePath}\" --action batch-rename --target \"{pathArg}\""
-            );
+            // 06: 发送到 / 复制到常用目录
+            if (config.FavoriteDirectories.Count > 0)
+            {
+                using (var sendRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\06_SendTo"))
+                {
+                    sendRoot.SetValue("MUIVerb", "发送到");
+                    sendRoot.SetValue("SubCommands", "");
+                    int idx = 1;
+                    foreach (var fav in config.FavoriteDirectories)
+                    {
+                        AddLeafCommand(
+                            $@"{shellPath}\06_SendTo\shell\{idx:D2}_fav",
+                            fav.Name,
+                            $"\"{exePath}\" --action move-to --target \"{pathArg}\" --dest \"{fav.Path}\""
+                        );
+                        idx++;
+                    }
+                }
 
-            // 06: 格式转换 (DPI / 清晰度 / Word <-> PDF)
-            AddLeafCommand(
-                $@"{shellPath}\06_Convert",
-                "格式转换 (DPI / 清晰度 / Word↔PDF)...",
-                $"\"{exePath}\" --action convert --target \"{pathArg}\""
-            );
+                using (var copyRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\07_CopyTo"))
+                {
+                    copyRoot.SetValue("MUIVerb", "复制到");
+                    copyRoot.SetValue("SubCommands", "");
+                    int idx = 1;
+                    foreach (var fav in config.FavoriteDirectories)
+                    {
+                        AddLeafCommand(
+                            $@"{shellPath}\07_CopyTo\shell\{idx:D2}_fav",
+                            fav.Name,
+                            $"\"{exePath}\" --action copy-to --target \"{pathArg}\" --dest \"{fav.Path}\""
+                        );
+                        idx++;
+                    }
+                }
+            }
 
-            // 07: 图片一键瘦身
-            AddLeafCommand(
-                $@"{shellPath}\07_Compress",
-                "图片一键瘦身...",
-                $"\"{exePath}\" --action compress-image --target \"{pathArg}\""
-            );
+            // 08: 批量重命名
+            AddLeafCommand($@"{shellPath}\08_BatchRename", "批量重命名...", $"\"{exePath}\" --action batch-rename --target \"{pathArg}\"");
 
-            // 08: 干净压缩 ZIP
-            AddLeafCommand(
-                $@"{shellPath}\08_CleanZip",
-                "干净压缩为 ZIP (排除垃圾文件)",
-                $"\"{exePath}\" --action clean-zip --target \"{pathArg}\""
-            );
+            // 09: 格式转换 (PDF / PNG / TIFF / JPG / Word)
+            AddLeafCommand($@"{shellPath}\09_Convert", "格式转换 (PDF / PNG / TIFF / Word)...", $"\"{exePath}\" --action convert --target \"{pathArg}\"");
 
-            // 09: 实用工具
-            using var utilRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\09_Utils");
+            // 10: 图片一键瘦身
+            AddLeafCommand($@"{shellPath}\10_Compress", "图片一键瘦身...", $"\"{exePath}\" --action compress-image --target \"{pathArg}\"");
+
+            // 11: 干净压缩 ZIP
+            AddLeafCommand($@"{shellPath}\11_CleanZip", "干净压缩为 ZIP (排除垃圾文件)", $"\"{exePath}\" --action clean-zip --target \"{pathArg}\"");
+
+            // 12: 自定义文件夹图标 (only when right-clicking a folder)
+            if (isFolderItem)
+            {
+                using var iconRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\12_FolderIcon");
+                iconRoot.SetValue("MUIVerb", "修改文件夹图标");
+                iconRoot.SetValue("SubCommands", "");
+                int idx = 1;
+                foreach (var preset in FileActions.FolderColorPresets)
+                {
+                    AddLeafCommand(
+                        $@"{shellPath}\12_FolderIcon\shell\{idx:D2}_{preset.Id}",
+                        preset.Title,
+                        $"\"{exePath}\" --action folder-icon --preset \"{preset.Id}\" --target \"{pathArg}\""
+                    );
+                    idx++;
+                }
+                AddLeafCommand(
+                    $@"{shellPath}\12_FolderIcon\shell\99_reset",
+                    "恢复默认图标",
+                    $"\"{exePath}\" --action reset-folder-icon --target \"{pathArg}\""
+                );
+            }
+
+            // 13: 实用工具
+            using var utilRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\13_Utils");
             utilRoot.SetValue("MUIVerb", "实用工具");
             utilRoot.SetValue("SubCommands", "");
-            AddLeafCommand($@"{shellPath}\09_Utils\shell\01_Hash", "计算文件哈希值 (MD5/SHA256)", $"\"{exePath}\" --action hash --target \"{pathArg}\"");
-            AddLeafCommand($@"{shellPath}\09_Utils\shell\02_Hidden", "隐藏 / 显示文件", $"\"{exePath}\" --action toggle-hidden --target \"{pathArg}\"");
-            AddLeafCommand($@"{shellPath}\09_Utils\shell\03_Delete", "彻底删除...", $"\"{exePath}\" --action delete --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\13_Utils\shell\01_Hash", "计算文件哈希值 (MD5/SHA256)", $"\"{exePath}\" --action hash --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\13_Utils\shell\02_Hidden", "隐藏 / 显示文件", $"\"{exePath}\" --action toggle-hidden --target \"{pathArg}\"");
+            AddLeafCommand($@"{shellPath}\13_Utils\shell\03_Delete", "彻底删除...", $"\"{exePath}\" --action delete --target \"{pathArg}\"");
         }
     }
 
