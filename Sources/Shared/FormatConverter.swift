@@ -349,8 +349,72 @@ public enum FormatConverter {
         return success && FileManager.default.fileExists(atPath: destination.path)
     }
 
-    // MARK: - PDF -> Word (.docx) (Native PDFKit rich text + AppKit OfficeOpenXML)
+    // MARK: - PDF -> Word (.docx)
+    // Priority 1: On-demand pdf2docx (preserves images, tables, columns & editable text; 0 resident RAM)
+    // Priority 2: Native PDFKit + AppKit OfficeOpenXML fallback
     private static func convertPDFToDocx(source: URL, destination: URL) -> Bool {
+        if convertPDFToDocxViaPdf2Docx(source: source, destination: destination) {
+            return true
+        }
+        return convertPDFToDocxNativeFallback(source: source, destination: destination)
+    }
+
+    private static func findPdf2DocxPython() -> String? {
+        let fm = FileManager.default
+        let venvPython = ConfigStore.shared.appSupportDirectory
+            .appendingPathComponent("pdf2docx-venv/bin/python3").path
+        let candidates = [
+            venvPython,
+            "/opt/homebrew/bin/python3",
+            "/usr/local/bin/python3",
+            "/usr/bin/python3",
+        ]
+        for py in candidates where fm.isExecutableFile(atPath: py) {
+            if py == venvPython {
+                return py
+            }
+            let check = Process()
+            check.executableURL = URL(fileURLWithPath: py)
+            check.arguments = ["-c", "import pdf2docx"]
+            check.standardOutput = Pipe()
+            check.standardError = Pipe()
+            try? check.run()
+            check.waitUntilExit()
+            if check.terminationStatus == 0 {
+                return py
+            }
+        }
+        return nil
+    }
+
+    private static func convertPDFToDocxViaPdf2Docx(source: URL, destination: URL) -> Bool {
+        guard let pythonPath = findPdf2DocxPython() else { return false }
+        let script = """
+        import sys, fitz
+        if not hasattr(fitz.Rect, "get_area"):
+            fitz.Rect.get_area = lambda self: abs(self)
+        from pdf2docx import Converter
+        cv = Converter(sys.argv[1])
+        try:
+            cv.convert(sys.argv[2], start=0, end=None)
+        finally:
+            cv.close()
+        """
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: pythonPath)
+        proc.arguments = ["-c", script, source.path, destination.path]
+        proc.standardOutput = Pipe()
+        proc.standardError = Pipe()
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus == 0 && FileManager.default.fileExists(atPath: destination.path)
+        } catch {
+            return false
+        }
+    }
+
+    private static func convertPDFToDocxNativeFallback(source: URL, destination: URL) -> Bool {
         guard let pdfDoc = PDFDocument(url: source), pdfDoc.pageCount > 0 else {
             return false
         }

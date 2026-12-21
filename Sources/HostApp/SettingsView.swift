@@ -403,7 +403,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SuperRight")
                         .font(.title2.bold())
-                    Text("版本 1.4.1 · 极简轻量化 macOS 访达右键增强工具")
+                    Text("版本 1.5.1 · 极简轻量化 macOS 访达右键增强工具")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
