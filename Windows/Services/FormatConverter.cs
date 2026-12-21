@@ -1,7 +1,11 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
+using Windows.Data.Pdf;
+using Windows.Storage;
+using Windows.Storage.Streams;
 
 namespace SuperRight.Services;
 
@@ -14,6 +18,7 @@ public sealed class WinConvertOptions
     public long Quality { get; set; } = 95;
     public bool TiffLzw { get; set; } = true;
     public int ScalePercent { get; set; } = 100;
+    public bool MergeImagesToSinglePdf { get; set; } = true;
 }
 
 public static class FormatConverter
@@ -25,12 +30,33 @@ public static class FormatConverter
 
     public static (List<string> outputs, string? error) ConvertFiles(IEnumerable<string> paths, WinConvertOptions opt)
     {
+        var list = paths.Where(File.Exists).ToList();
         var outputs = new List<string>();
         string? lastError = null;
 
-        foreach (var src in paths)
+        if (list.Count == 0)
+            return (outputs, "未找到可转换的文件");
+
+        // Multi-image -> single multi-page PDF
+        if (opt.Format == WinConvertFormat.PDF && opt.MergeImagesToSinglePdf && list.Count > 1 &&
+            list.All(p => ImageExts.Contains(Path.GetExtension(p))))
         {
-            if (!File.Exists(src)) continue;
+            try
+            {
+                var dir = Path.GetDirectoryName(list[0]) ?? "";
+                var stem = Path.GetFileNameWithoutExtension(list[0]) + "_合并";
+                var dest = FileActions.UniquePath(dir, stem, "pdf");
+                ConvertImagesToPdf(list, dest, opt.Dpi, opt.Quality, opt.ScalePercent);
+                return ([dest], null);
+            }
+            catch (Exception ex)
+            {
+                return ([], $"合并 PDF 失败：{ex.Message}");
+            }
+        }
+
+        foreach (var src in list)
+        {
             var ext = Path.GetExtension(src);
             var dir = Path.GetDirectoryName(src) ?? "";
             var stem = Path.GetFileNameWithoutExtension(src);
@@ -45,20 +71,31 @@ public static class FormatConverter
                     else
                         lastError = "Word 转 PDF 需要本机已安装 Microsoft Word 或 WPS Office";
                 }
-                else if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase) && opt.Format == WinConvertFormat.DOCX)
+                else if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                 {
-                    var dest = FileActions.UniquePath(dir, stem, "docx");
-                    if (ConvertViaOfficeCom(src, dest, toPdf: false))
-                        outputs.Add(dest);
-                    else
-                        lastError = "PDF 转 Word 需要本机已安装 Microsoft Word (2013+) 或 WPS Office";
+                    if (opt.Format == WinConvertFormat.DOCX)
+                    {
+                        var dest = FileActions.UniquePath(dir, stem, "docx");
+                        if (ConvertViaOfficeCom(src, dest, toPdf: false))
+                            outputs.Add(dest);
+                        else
+                            lastError = "PDF 转 Word 需要本机已安装 Microsoft Word (2013+) 或 WPS Office";
+                    }
+                    else if (opt.Format is WinConvertFormat.PNG or WinConvertFormat.TIFF or WinConvertFormat.JPG)
+                    {
+                        var rendered = RenderPdfToImages(src, dir, stem, opt);
+                        if (rendered.Count > 0)
+                            outputs.AddRange(rendered);
+                        else
+                            lastError = $"PDF 渲染失败：{Path.GetFileName(src)}";
+                    }
                 }
                 else if (ImageExts.Contains(ext))
                 {
                     if (opt.Format == WinConvertFormat.PDF)
                     {
                         var dest = FileActions.UniquePath(dir, stem, "pdf");
-                        ConvertImageToPdf(src, dest, opt.Dpi, opt.Quality, opt.ScalePercent);
+                        ConvertImagesToPdf([src], dest, opt.Dpi, opt.Quality, opt.ScalePercent);
                         outputs.Add(dest);
                     }
                     else if (opt.Format is WinConvertFormat.PNG or WinConvertFormat.TIFF or WinConvertFormat.JPG)
@@ -77,6 +114,55 @@ public static class FormatConverter
         }
 
         return (outputs, outputs.Count == 0 ? (lastError ?? "未生成输出文件") : null);
+    }
+
+    /// <summary>
+    /// Native Windows 10/11 WinRT PDF renderer (Windows.Data.Pdf) -> PNG / TIFF (LZW) / JPG at exact DPI.
+    /// Zero external dependencies, zero extra bundle bloat.
+    /// </summary>
+    private static List<string> RenderPdfToImages(string pdfPath, string dir, string stem, WinConvertOptions opt)
+    {
+        return Task.Run(async () =>
+        {
+            var results = new List<string>();
+            var storageFile = await StorageFile.GetFileFromPathAsync(pdfPath);
+            var pdfDoc = await PdfDocument.LoadFromFileAsync(storageFile);
+            if (pdfDoc == null || pdfDoc.PageCount == 0) return results;
+
+            var outExt = opt.Format.ToString().ToLowerInvariant();
+            double scale = Math.Max(72.0, opt.Dpi) / 96.0; // WinRT PDF page size is in 96-DPI DIPs
+
+            for (uint i = 0; i < pdfDoc.PageCount; i++)
+            {
+                using var page = pdfDoc.GetPage(i);
+                var renderOpts = new PdfPageRenderOptions
+                {
+                    DestinationWidth = Math.Max(1u, (uint)Math.Round(page.Size.Width * scale)),
+                    DestinationHeight = Math.Max(1u, (uint)Math.Round(page.Size.Height * scale)),
+                    BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255),
+                };
+
+                using var ras = new InMemoryRandomAccessStream();
+                await page.RenderToStreamAsync(ras, renderOpts);
+                ras.Seek(0);
+
+                using var netStream = ras.AsStreamForRead();
+                using var rawBmp = new Bitmap(netStream);
+                using var finalBmp = new Bitmap(rawBmp.Width, rawBmp.Height, PixelFormat.Format32bppArgb);
+                finalBmp.SetResolution(opt.Dpi, opt.Dpi);
+                using (var g = Graphics.FromImage(finalBmp))
+                {
+                    g.Clear(Color.White);
+                    g.DrawImage(rawBmp, 0, 0, rawBmp.Width, rawBmp.Height);
+                }
+
+                var pageSuffix = pdfDoc.PageCount > 1 ? $"_p{i + 1}" : "";
+                var dest = FileActions.UniquePath(dir, $"{stem}{pageSuffix}_{(int)opt.Dpi}dpi", outExt);
+                SaveBitmapWithOptions(finalBmp, dest, opt);
+                results.Add(dest);
+            }
+            return results;
+        }).GetAwaiter().GetResult();
     }
 
     private static void ConvertImage(string src, string dest, WinConvertOptions opt)
@@ -98,6 +184,11 @@ public static class FormatConverter
             g.DrawImage(original, 0, 0, w, h);
         }
 
+        SaveBitmapWithOptions(bmp, dest, opt);
+    }
+
+    private static void SaveBitmapWithOptions(Bitmap bmp, string dest, WinConvertOptions opt)
+    {
         switch (opt.Format)
         {
             case WinConvertFormat.PNG:
@@ -126,18 +217,21 @@ public static class FormatConverter
     }
 
     /// <summary>
-    /// Zero-dependency pure C# single-image PDF writer honoring exact physical DPI dimensions.
+    /// Zero-dependency pure C# single or multi-page PDF writer honoring exact physical DPI dimensions.
     /// </summary>
-    private static void ConvertImageToPdf(string src, string dest, float dpi, long quality, int scalePercent)
+    private static void ConvertImagesToPdf(List<string> sources, string dest, float dpi, long quality, int scalePercent)
     {
-        using var original = Image.FromFile(src);
+        var pages = new List<(int w, int h, double pageW, double pageH, byte[] jpeg)>();
         var scale = Math.Clamp(scalePercent, 25, 200) / 100.0;
-        var w = Math.Max(1, (int)Math.Round(original.Width * scale));
-        var h = Math.Max(1, (int)Math.Round(original.Height * scale));
+        double safeDpi = Math.Max(72.0, dpi);
+        var jpgCodec = GetEncoder(ImageFormat.Jpeg)!;
 
-        byte[] jpegBytes;
-        using (var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb))
+        foreach (var src in sources)
         {
+            using var original = Image.FromFile(src);
+            var w = Math.Max(1, (int)Math.Round(original.Width * scale));
+            var h = Math.Max(1, (int)Math.Round(original.Height * scale));
+            using var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.White);
@@ -145,16 +239,15 @@ public static class FormatConverter
                 g.DrawImage(original, 0, 0, w, h);
             }
             using var ms = new MemoryStream();
-            var jpgCodec = GetEncoder(ImageFormat.Jpeg)!;
-            using var ep = new EncoderParameters(1);
-            ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, Math.Clamp(quality, 60, 100));
-            bmp.Save(ms, jpgCodec, ep);
-            jpegBytes = ms.ToArray();
+            using (var ep = new EncoderParameters(1))
+            {
+                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, Math.Clamp(quality, 60, 100));
+                bmp.Save(ms, jpgCodec, ep);
+            }
+            pages.Add((w, h, w / safeDpi * 72.0, h / safeDpi * 72.0, ms.ToArray()));
         }
 
-        double safeDpi = Math.Max(72.0, dpi);
-        double pageW = w / safeDpi * 72.0;
-        double pageH = h / safeDpi * 72.0;
+        if (pages.Count == 0) return;
 
         using var fs = File.Create(dest);
         var offsets = new List<long>();
@@ -162,23 +255,34 @@ public static class FormatConverter
 
         WriteAscii("%PDF-1.4\n");
 
+        // Obj 1: Catalog
         offsets.Add(fs.Position);
         WriteAscii("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
+        // Obj 2: Pages (kids are 3, 6, 9, ...)
+        var kidRefs = string.Join(" ", Enumerable.Range(0, pages.Count).Select(i => $"{3 + i * 3} 0 R"));
         offsets.Add(fs.Position);
-        WriteAscii("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+        WriteAscii($"2 0 obj\n<< /Type /Pages /Kids [{kidRefs}] /Count {pages.Count} >>\nendobj\n");
 
-        offsets.Add(fs.Position);
-        WriteAscii($"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pageW:F2} {pageH:F2}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n");
+        for (int i = 0; i < pages.Count; i++)
+        {
+            var p = pages[i];
+            int pageObj = 3 + i * 3;
+            int imgObj = pageObj + 1;
+            int contentObj = pageObj + 2;
 
-        offsets.Add(fs.Position);
-        WriteAscii($"4 0 obj\n<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {jpegBytes.Length} >>\nstream\n");
-        fs.Write(jpegBytes);
-        WriteAscii("\nendstream\nendobj\n");
+            offsets.Add(fs.Position);
+            WriteAscii($"{pageObj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {p.pageW:F2} {p.pageH:F2}] /Resources << /XObject << /Im0 {imgObj} 0 R >> >> /Contents {contentObj} 0 R >>\nendobj\n");
 
-        var content = $"q\n{pageW:F2} 0 0 {pageH:F2} 0 0 cm\n/Im0 Do\nQ\n";
-        offsets.Add(fs.Position);
-        WriteAscii($"5 0 obj\n<< /Length {content.Length} >>\nstream\n{content}endstream\nendobj\n");
+            offsets.Add(fs.Position);
+            WriteAscii($"{imgObj} 0 obj\n<< /Type /XObject /Subtype /Image /Width {p.w} /Height {p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {p.jpeg.Length} >>\nstream\n");
+            fs.Write(p.jpeg);
+            WriteAscii("\nendstream\nendobj\n");
+
+            var content = $"q\n{p.pageW:F2} 0 0 {p.pageH:F2} 0 0 cm\n/Im0 Do\nQ\n";
+            offsets.Add(fs.Position);
+            WriteAscii($"{contentObj} 0 obj\n<< /Length {content.Length} >>\nstream\n{content}endstream\nendobj\n");
+        }
 
         var xrefPos = fs.Position;
         WriteAscii($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");

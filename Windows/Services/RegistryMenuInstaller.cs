@@ -38,6 +38,26 @@ public static class RegistryMenuInstaller
         InstallScope(TargetScopes[2], exePath, "%1", isFileOrItem: true, config);
     }
 
+    public static bool IsWin11ClassicMenuEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32");
+        return key != null;
+    }
+
+    public static void SetWin11ClassicMenu(bool enable)
+    {
+        const string clsidKey = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
+        if (enable)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey($@"{clsidKey}\InprocServer32");
+            key.SetValue("", "");
+        }
+        else
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(clsidKey, throwOnMissingSubKey: false);
+        }
+    }
+
     public static void Uninstall()
     {
         foreach (var scope in TargetScopes)

@@ -63,6 +63,15 @@ public sealed class TrayAppContext : ApplicationContext
             menu.Items.Add(new ToolStripSeparator());
         }
 
+        var convertItem = new ToolStripMenuItem("格式转换 (PDF / 图片 / Word)...");
+        convertItem.Click += (_, _) =>
+        {
+            var form = new ConvertForm([]);
+            form.Show();
+            form.Activate();
+        };
+        menu.Items.Add(convertItem);
+
         var settingsItem = new ToolStripMenuItem("打开 SuperRight 设置...");
         settingsItem.Click += (_, _) => OpenSettings();
         menu.Items.Add(settingsItem);

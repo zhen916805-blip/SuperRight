@@ -6,18 +6,20 @@ namespace SuperRight.UI;
 public sealed class ConvertForm : Form
 {
     private readonly List<string> _sourcePaths;
+    private readonly Label _fileSummary;
     private readonly ComboBox _formatCombo;
     private readonly NumericUpDown _dpiInput;
     private readonly TrackBar _qualityBar;
     private readonly Label _qualityLabel;
     private readonly CheckBox _lzwCheck;
+    private readonly CheckBox _mergePdfCheck;
     private readonly NumericUpDown _scaleInput;
 
     public ConvertForm(List<string> sourcePaths)
     {
-        _sourcePaths = sourcePaths;
-        Text = "SuperRight · 专业格式转换 (DPI / 清晰度)";
-        Size = new Size(460, 360);
+        _sourcePaths = new List<string>(sourcePaths);
+        Text = "SuperRight · 专业格式转换 (PDF / PNG / TIFF / Word)";
+        Size = new Size(490, 405);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -28,41 +30,36 @@ public sealed class ConvertForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(18),
             ColumnCount = 2,
-            RowCount = 7,
+            RowCount = 8,
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        var fileSummary = new Label
+        var fileBar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
+        _fileSummary = new Label
         {
-            Text = sourcePaths.Count == 1
-                ? $"已选文件：{Path.GetFileName(sourcePaths[0])}"
-                : $"已选 {sourcePaths.Count} 个文件",
             AutoSize = true,
             ForeColor = Color.DimGray,
-            Margin = new Padding(0, 0, 0, 10),
+            Padding = new Padding(0, 5, 10, 0),
         };
-        root.SetColumnSpan(fileSummary, 2);
-        root.Controls.Add(fileSummary, 0, 0);
+        var pickBtn = new Button { Text = "选择/添加文件...", AutoSize = true };
+        pickBtn.Click += (_, _) => PickFiles();
+        fileBar.Controls.Add(_fileSummary);
+        fileBar.Controls.Add(pickBtn);
+        root.SetColumnSpan(fileBar, 2);
+        root.Controls.Add(fileBar, 0, 0);
 
         root.Controls.Add(new Label { Text = "目标格式：", AutoSize = true, Padding = new Padding(0, 5, 0, 0) }, 0, 1);
         _formatCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         _formatCombo.Items.AddRange(new object[]
         {
-            "PNG (无损高清)",
-            "TIFF (科研/印刷级)",
-            "JPG (高兼容压缩)",
-            "PDF (文档/图片转PDF)",
-            "Word (.docx · 需本机 Word/WPS)"
+            "PNG (无损高清 · 支持 PDF 转 PNG)",
+            "TIFF (科研/印刷级 · 支持 PDF 转 TIFF)",
+            "JPG (高兼容压缩 · 支持 PDF 转 JPG)",
+            "PDF (图片/Word 转 PDF · 支持多图合并)",
+            "Word (.docx · PDF 转 Word，需本机 Word/WPS)"
         });
-        var firstExt = Path.GetExtension(sourcePaths.FirstOrDefault() ?? "").ToLowerInvariant();
-        _formatCombo.SelectedIndex = firstExt switch
-        {
-            ".docx" or ".doc" or ".rtf" => 3,
-            ".pdf" => 4,
-            ".png" => 1,
-            _ => 0
-        };
+        AutoSelectDefaultFormat();
         root.Controls.Add(_formatCombo, 1, 1);
 
         root.Controls.Add(new Label { Text = "分辨率 (DPI)：", AutoSize = true, Padding = new Padding(0, 5, 0, 0) }, 0, 2);
@@ -90,9 +87,13 @@ public sealed class ConvertForm : Form
         _scaleInput = new NumericUpDown { Minimum = 25, Maximum = 200, Increment = 25, Value = 100, Width = 80 };
         root.Controls.Add(_scaleInput, 1, 4);
 
-        _lzwCheck = new CheckBox { Text = "TIFF 使用 LZW 无损压缩（推荐）", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 0, 8) };
+        _lzwCheck = new CheckBox { Text = "TIFF 使用 LZW 无损压缩（推荐）", Checked = true, AutoSize = true, Margin = new Padding(0, 4, 0, 2) };
         root.SetColumnSpan(_lzwCheck, 2);
         root.Controls.Add(_lzwCheck, 0, 5);
+
+        _mergePdfCheck = new CheckBox { Text = "多张图片转 PDF 时合并为单个多页 PDF", Checked = true, AutoSize = true, Margin = new Padding(0, 2, 0, 8) };
+        root.SetColumnSpan(_mergePdfCheck, 2);
+        root.Controls.Add(_mergePdfCheck, 0, 6);
 
         var btnPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, AutoSize = true };
         var goBtn = new Button { Text = "开始转换", Width = 96, Height = 32 };
@@ -102,13 +103,60 @@ public sealed class ConvertForm : Form
         btnPanel.Controls.Add(goBtn);
         btnPanel.Controls.Add(cancelBtn);
         root.SetColumnSpan(btnPanel, 2);
-        root.Controls.Add(btnPanel, 0, 6);
+        root.Controls.Add(btnPanel, 0, 7);
 
         Controls.Add(root);
+        RefreshSummary();
+    }
+
+    private void AutoSelectDefaultFormat()
+    {
+        var firstExt = Path.GetExtension(_sourcePaths.FirstOrDefault() ?? "").ToLowerInvariant();
+        _formatCombo.SelectedIndex = firstExt switch
+        {
+            ".docx" or ".doc" or ".rtf" => 3, // -> PDF
+            ".pdf" => 0,                      // -> PNG (300 DPI)
+            ".png" => 3,                      // -> PDF
+            _ => 0
+        };
+    }
+
+    private void RefreshSummary()
+    {
+        _fileSummary.Text = _sourcePaths.Count switch
+        {
+            0 => "尚未选择文件，请点击右侧按钮选择",
+            1 => $"已选：{Path.GetFileName(_sourcePaths[0])}",
+            _ => $"已选 {_sourcePaths.Count} 个文件"
+        };
+    }
+
+    private void PickFiles()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Multiselect = true,
+            Title = "选择要转换的 PDF / 图片 / Word 文件",
+            Filter = "支持的文件|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.docx;*.doc;*.rtf|所有文件|*.*"
+        };
+        if (dlg.ShowDialog() == DialogResult.OK)
+        {
+            var set = new HashSet<string>(_sourcePaths, StringComparer.OrdinalIgnoreCase);
+            foreach (var f in dlg.FileNames)
+                if (set.Add(f)) _sourcePaths.Add(f);
+            RefreshSummary();
+            if (_sourcePaths.Count > 0) AutoSelectDefaultFormat();
+        }
     }
 
     private void RunConvert()
     {
+        if (_sourcePaths.Count == 0)
+        {
+            MessageBox.Show("请先选择至少一个文件。", "SuperRight", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         var fmt = _formatCombo.SelectedIndex switch
         {
             0 => WinConvertFormat.PNG,
@@ -124,6 +172,7 @@ public sealed class ConvertForm : Form
             Quality = _qualityBar.Value,
             TiffLzw = _lzwCheck.Checked,
             ScalePercent = (int)_scaleInput.Value,
+            MergeImagesToSinglePdf = _mergePdfCheck.Checked,
         };
 
         var (outputs, err) = FormatConverter.ConvertFiles(_sourcePaths, opt);

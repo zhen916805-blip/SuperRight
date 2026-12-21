@@ -12,7 +12,7 @@ public sealed class SettingsForm : Form
     {
         _config = ConfigStore.Load();
         Text = "SuperRight · Windows 设置";
-        Size = new Size(540, 380);
+        Size = new Size(660, 410);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -33,7 +33,7 @@ public sealed class SettingsForm : Form
 
         var title = new Label
         {
-            Text = "SuperRight for Windows (v1.4.0)",
+            Text = "SuperRight for Windows (v1.4.2)",
             Font = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold),
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 6),
@@ -70,9 +70,31 @@ public sealed class SettingsForm : Form
             MessageBox.Show("已从系统右键菜单移除 SuperRight。", "SuperRight", MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
 
+        var win11Btn = new Button
+        {
+            Text = RegistryMenuInstaller.IsWin11ClassicMenuEnabled() ? "恢复 Win11 折叠菜单" : "Win11 一级显示右键菜单",
+            AutoSize = true,
+            Padding = new Padding(8, 3, 8, 3)
+        };
+        win11Btn.Click += (_, _) =>
+        {
+            bool next = !RegistryMenuInstaller.IsWin11ClassicMenuEnabled();
+            RegistryMenuInstaller.SetWin11ClassicMenu(next);
+            win11Btn.Text = next ? "恢复 Win11 折叠菜单" : "Win11 一级显示右键菜单";
+            MessageBox.Show(
+                next
+                    ? "已开启 Windows 11 经典一级右键菜单！请重启资源管理器（或注销重登）后生效，右键文件即可直接看到 SuperRight。"
+                    : "已恢复 Windows 11 默认右键菜单（重启资源管理器后生效）。",
+                "SuperRight",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information
+            );
+        };
+
         statusPanel.Controls.Add(_statusLabel);
         statusPanel.Controls.Add(installBtn);
         statusPanel.Controls.Add(uninstallBtn);
+        statusPanel.Controls.Add(win11Btn);
         layout.Controls.Add(statusPanel);
 
         var infoBox = new GroupBox { Text = "已内置功能（零后台高占用 · 免管理员权限）", Dock = DockStyle.Fill, Padding = new Padding(12) };
@@ -106,9 +128,18 @@ public sealed class SettingsForm : Form
         };
         layout.Controls.Add(cbToggle);
 
-        var closeBtn = new Button { Text = "关闭（保持托盘运行）", Anchor = AnchorStyles.Right, AutoSize = true, Padding = new Padding(12, 4, 12, 4) };
+        var footerPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, AutoSize = true };
+        var closeBtn = new Button { Text = "关闭（保持托盘运行）", AutoSize = true, Padding = new Padding(12, 4, 12, 4) };
         closeBtn.Click += (_, _) => Close();
-        layout.Controls.Add(closeBtn);
+        var openConvBtn = new Button { Text = "打开格式转换 (PDF/图片/Word)...", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
+        openConvBtn.Click += (_, _) =>
+        {
+            using var form = new ConvertForm([]);
+            form.ShowDialog(this);
+        };
+        footerPanel.Controls.Add(closeBtn);
+        footerPanel.Controls.Add(openConvBtn);
+        layout.Controls.Add(footerPanel);
 
         Controls.Add(layout);
         RefreshStatus();

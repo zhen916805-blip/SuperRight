@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>SuperRight</AssemblyName>
     <RootNamespace>SuperRight</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.4.2</Version>
     <Product>SuperRight</Product>
     <Description>Lightweight native Windows Explorer right-click enhancement, batch rename, DPI converter, and clipboard history</Description>
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
