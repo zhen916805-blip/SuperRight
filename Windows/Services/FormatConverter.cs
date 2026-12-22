@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO.Compression;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
+using System.Xml.Linq;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
@@ -66,20 +69,20 @@ public static class FormatConverter
                 if (WordExts.Contains(ext) && opt.Format == WinConvertFormat.PDF)
                 {
                     var dest = FileActions.UniquePath(dir, stem, "pdf");
-                    if (ConvertViaOfficeCom(src, dest, toPdf: true))
+                    if (ConvertWordToPdfFree(src, dest))
                         outputs.Add(dest);
                     else
-                        lastError = "Word 转 PDF 需要本机已安装 Microsoft Word 或 WPS Office";
+                        lastError = $"Word 转 PDF 失败：{Path.GetFileName(src)}";
                 }
                 else if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                 {
                     if (opt.Format == WinConvertFormat.DOCX)
                     {
                         var dest = FileActions.UniquePath(dir, stem, "docx");
-                        if (ConvertViaOfficeCom(src, dest, toPdf: false))
+                        if (ConvertPdfToDocxFree(src, dest))
                             outputs.Add(dest);
                         else
-                            lastError = "PDF 转 Word 需要本机已安装 Microsoft Word (2013+) 或 WPS Office";
+                            lastError = $"PDF 转 Word 失败：{Path.GetFileName(src)}";
                     }
                     else if (opt.Format is WinConvertFormat.PNG or WinConvertFormat.TIFF or WinConvertFormat.JPG)
                     {
@@ -116,9 +119,377 @@ public static class FormatConverter
         return (outputs, outputs.Count == 0 ? (lastError ?? "未生成输出文件") : null);
     }
 
+    // =========================================================================
+    // FREE Word (.docx) -> PDF (No WPS VIP required!)
+    // Priority: 1. LibreOffice -> 2. Microsoft Word -> 3. Built-in native .docx renderer
+    // =========================================================================
+    private static bool ConvertWordToPdfFree(string src, string dest)
+    {
+        if (TryConvertViaLibreOffice(src, dest, "pdf")) return true;
+        if (ConvertViaMicrosoftWordOnly(src, dest, toPdf: true)) return true;
+        if (src.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
+            return ConvertDocxToPdfBuiltIn(src, dest);
+        return false;
+    }
+
+    // =========================================================================
+    // FREE PDF -> Word (.docx) (No WPS VIP required!)
+    // Priority: 1. pdf2docx (editable text + images) -> 2. Microsoft Word -> 3. Built-in WinRT lossless-page .docx
+    // =========================================================================
+    private static bool ConvertPdfToDocxFree(string src, string dest)
+    {
+        if (TryConvertPdfToDocxViaPython(src, dest)) return true;
+        if (ConvertViaMicrosoftWordOnly(src, dest, toPdf: false)) return true;
+        return ConvertPdfToDocxBuiltIn(src, dest);
+    }
+
+    private static bool TryConvertPdfToDocxViaPython(string src, string dest)
+    {
+        var pythonCandidates = new[] { "python", "python3", "py" };
+        const string script =
+            "import sys, fitz\n" +
+            "if not hasattr(fitz.Rect, 'get_area'): fitz.Rect.get_area = lambda self: abs(self)\n" +
+            "from pdf2docx import Converter\n" +
+            "cv = Converter(sys.argv[1])\n" +
+            "try: cv.convert(sys.argv[2], start=0, end=None)\n" +
+            "finally: cv.close()\n";
+
+        foreach (var py in pythonCandidates)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo(py)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                psi.ArgumentList.Add("-c");
+                psi.ArgumentList.Add(script);
+                psi.ArgumentList.Add(src);
+                psi.ArgumentList.Add(dest);
+
+                using var proc = Process.Start(psi);
+                if (proc == null) continue;
+                proc.WaitForExit(120_000);
+                if (proc.ExitCode == 0 && File.Exists(dest) && new FileInfo(dest).Length > 0)
+                    return true;
+            }
+            catch { }
+        }
+        return false;
+    }
+
+    private static bool TryConvertViaLibreOffice(string src, string dest, string targetExt)
+    {
+        var candidates = new[]
+        {
+            @"C:\Program Files\LibreOffice\program\soffice.exe",
+            @"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            "soffice.exe"
+        };
+        var outDir = Path.GetDirectoryName(dest) ?? "";
+
+        foreach (var exe in candidates)
+        {
+            if (exe.Contains('\\') && !File.Exists(exe)) continue;
+            try
+            {
+                var psi = new ProcessStartInfo(exe)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                psi.ArgumentList.Add("--headless");
+                psi.ArgumentList.Add("--convert-to");
+                psi.ArgumentList.Add(targetExt);
+                psi.ArgumentList.Add("--outdir");
+                psi.ArgumentList.Add(outDir);
+                psi.ArgumentList.Add(src);
+
+                using var proc = Process.Start(psi);
+                if (proc == null) continue;
+                proc.WaitForExit(90_000);
+                var expected = Path.Combine(outDir, Path.GetFileNameWithoutExtension(src) + "." + targetExt);
+                if (File.Exists(expected))
+                {
+                    if (!expected.Equals(dest, StringComparison.OrdinalIgnoreCase))
+                        File.Move(expected, dest, overwrite: true);
+                    return true;
+                }
+            }
+            catch { }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Uses ONLY Microsoft Word COM (never WPS, avoiding WPS VIP paywalls).
+    /// </summary>
+    private static bool ConvertViaMicrosoftWordOnly(string src, string dest, bool toPdf)
+    {
+        var comType = Type.GetTypeFromProgID("Word.Application");
+        if (comType == null) return false;
+
+        dynamic? app = null;
+        dynamic? doc = null;
+        try
+        {
+            app = Activator.CreateInstance(comType);
+            if (app == null) return false;
+            app.Visible = false;
+            doc = app.Documents.Open(src, ReadOnly: true, ConfirmConversions: false);
+            int formatCode = toPdf ? 17 : 16;
+            doc.SaveAs2(dest, formatCode);
+            return File.Exists(dest);
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            try { doc?.Close(false); } catch { }
+            try { app?.Quit(false); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// 100% Free built-in PDF -> .docx fallback (no WPS VIP, no Python, zero layout/image shift):
+    /// Renders every PDF page crisply at 200 DPI via WinRT PdfDocument and packages a valid OpenXML .docx.
+    /// </summary>
+    private static bool ConvertPdfToDocxBuiltIn(string pdfPath, string destDocx)
+    {
+        var pageImages = Task.Run(async () =>
+        {
+            var list = new List<(byte[] png, int pxW, int pxH)>();
+            var storageFile = await StorageFile.GetFileFromPathAsync(pdfPath);
+            var pdfDoc = await PdfDocument.LoadFromFileAsync(storageFile);
+            if (pdfDoc == null || pdfDoc.PageCount == 0) return list;
+
+            const double dpi = 200.0;
+            double scale = dpi / 96.0;
+            for (uint i = 0; i < pdfDoc.PageCount; i++)
+            {
+                using var page = pdfDoc.GetPage(i);
+                var renderOpts = new PdfPageRenderOptions
+                {
+                    DestinationWidth = Math.Max(1u, (uint)Math.Round(page.Size.Width * scale)),
+                    DestinationHeight = Math.Max(1u, (uint)Math.Round(page.Size.Height * scale)),
+                    BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255),
+                };
+                using var ras = new InMemoryRandomAccessStream();
+                await page.RenderToStreamAsync(ras, renderOpts);
+                ras.Seek(0);
+                using var ms = new MemoryStream();
+                await ras.AsStreamForRead().CopyToAsync(ms);
+                list.Add((ms.ToArray(), (int)renderOpts.DestinationWidth, (int)renderOpts.DestinationHeight));
+            }
+            return list;
+        }).GetAwaiter().GetResult();
+
+        if (pageImages.Count == 0) return false;
+
+        if (File.Exists(destDocx)) File.Delete(destDocx);
+        using var zip = ZipFile.Open(destDocx, ZipArchiveMode.Create);
+
+        WriteZipText(zip, "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+            "<Default Extension=\"png\" ContentType=\"image/png\"/>" +
+            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+            "</Types>");
+
+        WriteZipText(zip, "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+            "</Relationships>");
+
+        var rels = new StringBuilder();
+        rels.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+        rels.Append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+
+        var body = new StringBuilder();
+        body.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+        body.Append("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" ");
+        body.Append("xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" ");
+        body.Append("xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" ");
+        body.Append("xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" ");
+        body.Append("xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:body>");
+
+        // Fit inside A4 content area (~6.5 in = 5943600 EMU wide, ~9.5 in = 8686800 EMU tall)
+        const long maxEmuW = 5_943_600;
+        const long maxEmuH = 8_686_800;
+
+        for (int i = 0; i < pageImages.Count; i++)
+        {
+            var (png, pxW, pxH) = pageImages[i];
+            string mediaName = $"media/page{i + 1}.png";
+            string rId = $"rId{i + 1}";
+
+            var entry = zip.CreateEntry($"word/{mediaName}", CompressionLevel.Fastest);
+            using (var es = entry.Open()) es.Write(png, 0, png.Length);
+
+            rels.Append($"<Relationship Id=\"{rId}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"{mediaName}\"/>");
+
+            double scale = Math.Min((double)maxEmuW / pxW, (double)maxEmuH / pxH);
+            long cx = Math.Max(1, (long)(pxW * scale));
+            long cy = Math.Max(1, (long)(pxH * scale));
+
+            if (i > 0)
+                body.Append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
+
+            body.Append($"<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"{cx}\" cy=\"{cy}\"/>");
+            body.Append($"<wp:docPr id=\"{i + 1}\" name=\"Page {i + 1}\"/>");
+            body.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">");
+            body.Append($"<pic:pic><pic:nvPicPr><pic:cNvPr id=\"{i + 1}\" name=\"page{i + 1}.png\"/><pic:cNvPicPr/></pic:nvPicPr>");
+            body.Append($"<pic:blipFill><a:blip r:embed=\"{rId}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>");
+            body.Append($"<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>");
+            body.Append("</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+        }
+
+        body.Append("<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/></w:sectPr>");
+        body.Append("</w:body></w:document>");
+        rels.Append("</Relationships>");
+
+        WriteZipText(zip, "word/_rels/document.xml.rels", rels.ToString());
+        WriteZipText(zip, "word/document.xml", body.ToString());
+
+        return File.Exists(destDocx);
+    }
+
+    private static void WriteZipText(ZipArchive zip, string path, string content)
+    {
+        var entry = zip.CreateEntry(path, CompressionLevel.Optimal);
+        using var sw = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+        sw.Write(content);
+    }
+
+    /// <summary>
+    /// 100% Free built-in .docx -> PDF fallback (parses word/document.xml text + word/media images into A4 pages).
+    /// </summary>
+    private static bool ConvertDocxToPdfBuiltIn(string docxPath, string destPdf)
+    {
+        var paragraphs = new List<string>();
+        var embeddedImages = new List<byte[]>();
+
+        using (var zip = ZipFile.OpenRead(docxPath))
+        {
+            var docEntry = zip.GetEntry("word/document.xml");
+            if (docEntry != null)
+            {
+                using var stream = docEntry.Open();
+                var xdoc = XDocument.Load(stream);
+                XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+                foreach (var p in xdoc.Descendants(w + "p"))
+                {
+                    var text = string.Concat(p.Descendants(w + "t").Select(t => t.Value));
+                    paragraphs.Add(text);
+                }
+            }
+            foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith("word/media/", StringComparison.OrdinalIgnoreCase)))
+            {
+                using var ms = new MemoryStream();
+                using var es = entry.Open();
+                es.CopyTo(ms);
+                embeddedImages.Add(ms.ToArray());
+            }
+        }
+
+        // Render A4 pages at 150 DPI (1240 x 1754 px)
+        const int pageW = 1240;
+        const int pageH = 1754;
+        const int margin = 100;
+        var tempFiles = new List<string>();
+
+        try
+        {
+            using var font = new Font("Microsoft YaHei UI", 14f, FontStyle.Regular, GraphicsUnit.Point);
+            var lineH = (int)Math.Ceiling(font.GetHeight(150f)) + 8;
+            var contentRectW = pageW - margin * 2;
+
+            Bitmap? currentBmp = null;
+            Graphics? g = null;
+            int y = margin;
+
+            void NewPage()
+            {
+                if (currentBmp != null)
+                {
+                    g?.Dispose();
+                    var tmp = Path.Combine(Path.GetTempPath(), $"sr_docx_p_{Guid.NewGuid():N}.png");
+                    currentBmp.Save(tmp, ImageFormat.Png);
+                    tempFiles.Add(tmp);
+                    currentBmp.Dispose();
+                }
+                currentBmp = new Bitmap(pageW, pageH, PixelFormat.Format24bppRgb);
+                currentBmp.SetResolution(150, 150);
+                g = Graphics.FromImage(currentBmp);
+                g.Clear(Color.White);
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                y = margin;
+            }
+
+            NewPage();
+
+            foreach (var para in paragraphs)
+            {
+                if (string.IsNullOrWhiteSpace(para))
+                {
+                    y += lineH / 2;
+                    if (y > pageH - margin) NewPage();
+                    continue;
+                }
+                var measured = g!.MeasureString(para, font, contentRectW);
+                int h = (int)Math.Ceiling(measured.Height) + 6;
+                if (y + h > pageH - margin) NewPage();
+                g!.DrawString(para, font, Brushes.Black, new RectangleF(margin, y, contentRectW, h));
+                y += h;
+            }
+
+            foreach (var imgBytes in embeddedImages)
+            {
+                try
+                {
+                    using var ms = new MemoryStream(imgBytes);
+                    using var img = Image.FromStream(ms);
+                    double ratio = Math.Min((double)contentRectW / img.Width, (double)(pageH - margin * 2) / img.Height);
+                    if (ratio > 1.0) ratio = 1.0;
+                    int dw = Math.Max(1, (int)(img.Width * ratio));
+                    int dh = Math.Max(1, (int)(img.Height * ratio));
+                    if (y + dh > pageH - margin) NewPage();
+                    g!.DrawImage(img, margin, y, dw, dh);
+                    y += dh + 16;
+                }
+                catch { }
+            }
+
+            if (currentBmp != null)
+            {
+                g?.Dispose();
+                var tmp = Path.Combine(Path.GetTempPath(), $"sr_docx_p_{Guid.NewGuid():N}.png");
+                currentBmp.Save(tmp, ImageFormat.Png);
+                tempFiles.Add(tmp);
+                currentBmp.Dispose();
+            }
+
+            if (tempFiles.Count == 0) return false;
+            ConvertImagesToPdf(tempFiles, destPdf, 150f, 92, 100);
+            return File.Exists(destPdf);
+        }
+        finally
+        {
+            foreach (var f in tempFiles)
+                try { File.Delete(f); } catch { }
+        }
+    }
+
     /// <summary>
     /// Native Windows 10/11 WinRT PDF renderer (Windows.Data.Pdf) -> PNG / TIFF (LZW) / JPG at exact DPI.
-    /// Zero external dependencies, zero extra bundle bloat.
     /// </summary>
     private static List<string> RenderPdfToImages(string pdfPath, string dir, string stem, WinConvertOptions opt)
     {
@@ -130,7 +501,7 @@ public static class FormatConverter
             if (pdfDoc == null || pdfDoc.PageCount == 0) return results;
 
             var outExt = opt.Format.ToString().ToLowerInvariant();
-            double scale = Math.Max(72.0, opt.Dpi) / 96.0; // WinRT PDF page size is in 96-DPI DIPs
+            double scale = Math.Max(72.0, opt.Dpi) / 96.0;
 
             for (uint i = 0; i < pdfDoc.PageCount; i++)
             {
@@ -216,9 +587,6 @@ public static class FormatConverter
         }
     }
 
-    /// <summary>
-    /// Zero-dependency pure C# single or multi-page PDF writer honoring exact physical DPI dimensions.
-    /// </summary>
     private static void ConvertImagesToPdf(List<string> sources, string dest, float dpi, long quality, int scalePercent)
     {
         var pages = new List<(int w, int h, double pageW, double pageH, byte[] jpeg)>();
@@ -255,11 +623,9 @@ public static class FormatConverter
 
         WriteAscii("%PDF-1.4\n");
 
-        // Obj 1: Catalog
         offsets.Add(fs.Position);
         WriteAscii("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-        // Obj 2: Pages (kids are 3, 6, 9, ...)
         var kidRefs = string.Join(" ", Enumerable.Range(0, pages.Count).Select(i => $"{3 + i * 3} 0 R"));
         offsets.Add(fs.Position);
         WriteAscii($"2 0 obj\n<< /Type /Pages /Kids [{kidRefs}] /Count {pages.Count} >>\nendobj\n");
@@ -290,39 +656,6 @@ public static class FormatConverter
             WriteAscii($"{off:D10} 00000 n \n");
 
         WriteAscii($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF\n");
-    }
-
-    private static bool ConvertViaOfficeCom(string src, string dest, bool toPdf)
-    {
-        var progIds = new[] { "Word.Application", "Kwps.Application", "WPS.Application" };
-        foreach (var progId in progIds)
-        {
-            var comType = Type.GetTypeFromProgID(progId);
-            if (comType == null) continue;
-
-            dynamic? app = null;
-            dynamic? doc = null;
-            try
-            {
-                app = Activator.CreateInstance(comType);
-                if (app == null) continue;
-                app.Visible = false;
-                doc = app.Documents.Open(src, ReadOnly: true, ConfirmConversions: false);
-                int formatCode = toPdf ? 17 : 16; // 17 = wdFormatPDF, 16 = wdFormatDocumentDefault (.docx)
-                doc.SaveAs2(dest, formatCode);
-                return File.Exists(dest);
-            }
-            catch
-            {
-                // try next installed office suite
-            }
-            finally
-            {
-                try { doc?.Close(false); } catch { }
-                try { app?.Quit(false); } catch { }
-            }
-        }
-        return false;
     }
 
     public static (List<string> outputs, long origBytes, long outBytes) CompressImages(

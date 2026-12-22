@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>SuperRight</AssemblyName>
     <RootNamespace>SuperRight</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.5.2</Version>
     <Product>SuperRight</Product>
     <Description>Lightweight native Windows Explorer right-click enhancement, batch rename, DPI converter, and clipboard history</Description>
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>

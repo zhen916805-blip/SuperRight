@@ -57,7 +57,7 @@ public sealed class ConvertForm : Form
             "TIFF (科研/印刷级 · 支持 PDF 转 TIFF)",
             "JPG (高兼容压缩 · 支持 PDF 转 JPG)",
             "PDF (图片/Word 转 PDF · 支持多图合并)",
-            "Word (.docx · PDF 转 Word，需本机 Word/WPS)"
+            "Word (.docx · 免费免会员，内置引擎 + 优先 pdf2docx)"
         });
         AutoSelectDefaultFormat();
         root.Controls.Add(_formatCombo, 1, 1);
