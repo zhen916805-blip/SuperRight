@@ -44,7 +44,7 @@ public static class OcrAndDiskTools
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
-            AttributesToSkip = FileAttributes.ReparsePoint
+            AttributesToSkip = System.IO.FileAttributes.ReparsePoint
         };
 
         try
