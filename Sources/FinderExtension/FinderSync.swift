@@ -223,6 +223,13 @@ class FinderSync: FIFinderSync {
                 convSub.addItem(compressItem)
             }
 
+            if config.features.imageOcr && selectedURLs.contains(where: { FileActions.isImageFile($0) }) {
+                let ocrItem = NSMenuItem(title: "识别图片文字 (离线 OCR)...", action: #selector(handleOpenOcr(_:)), keyEquivalent: "")
+                ocrItem.target = self
+                ocrItem.image = badgeIcon(key: "imgOcr", symbol: "text.viewfinder", hex: 0x2563EB)
+                convSub.addItem(ocrItem)
+            }
+
             convSub.addItem(.separator())
 
             let quickFormats: [(String, TargetConvertFormat, UInt32)] = [
@@ -300,6 +307,13 @@ class FinderSync: FIFinderSync {
             iconSub.addItem(resetItem)
             iconRoot.submenu = iconSub
             sub.addItem(iconRoot)
+        }
+
+        if config.features.diskSpaceInspect, currentTargetDirectory() != nil {
+            let diskItem = NSMenuItem(title: "查看大文件排行 (空间透视)...", action: #selector(handleOpenDiskSpace(_:)), keyEquivalent: "")
+            diskItem.target = self
+            diskItem.image = badgeIcon(key: "diskSpace", symbol: "chart.bar.doc.horizontal", hex: 0x0EA5E9)
+            sub.addItem(diskItem)
         }
 
         if config.features.fileHash, let first = selectedURLs.first, !FileActions.isDirectory(first) {
@@ -493,6 +507,24 @@ class FinderSync: FIFinderSync {
         let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
         guard !selected.isEmpty else { return }
         ActionBridge.send(ActionRequest(kind: "openBatchRenamePanel", targetPaths: selected.map(\.path)))
+    }
+
+    @objc private func handleOpenOcr(_ sender: NSMenuItem) {
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        guard let firstImg = selected.first(where: { FileActions.isImageFile($0) }) else { return }
+        ActionBridge.send(ActionRequest(kind: "openOcrPanel", targetPaths: [firstImg.path]))
+    }
+
+    @objc private func handleOpenDiskSpace(_ sender: NSMenuItem) {
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        let targetDir: URL?
+        if let first = selected.first, FileActions.isDirectory(first) {
+            targetDir = first
+        } else {
+            targetDir = currentTargetDirectory()
+        }
+        guard let dir = targetDir else { return }
+        ActionBridge.send(ActionRequest(kind: "openDiskSpacePanel", directoryPath: dir.path))
     }
 
     @objc private func handleOpenImageCompress(_ sender: NSMenuItem) {

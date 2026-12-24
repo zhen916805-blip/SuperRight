@@ -15,7 +15,7 @@ public sealed class SettingsForm : Form
     {
         _config = ConfigStore.Load();
         _clipboard = clipboard;
-        Text = "SuperRight · Windows 设置 (v1.5.2)";
+        Text = "SuperRight · Windows 设置 (v1.6.0)";
         Size = new Size(680, 480);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -86,7 +86,7 @@ public sealed class SettingsForm : Form
                 "• 批量重命名：4 种模式（编号/替换/前后缀/规范化）+ 实时预览 + 冲突拦截 + 一键撤销\n" +
                 "• 专业格式转换：PDF ↔ PNG/TIFF(LZW)/JPG (自定义 DPI/清晰度)、多图合并 PDF、Word ↔ PDF\n" +
                 "• 干净压缩 ZIP（排除系统垃圾文件）与图片一键瘦身（压小体积）\n" +
-                "• 实用工具：自定义 6 色文件夹图标、计算 MD5/SHA256 哈希值、隐藏/显示文件、彻底删除\n" +
+                "• 实用工具：离线图片文字识别 OCR、文件夹大文件空间透视、6 色文件夹图标、哈希值、隐藏、彻底删除\n" +
                 "• 剪贴板历史：Win32 事件驱动监听（0.0% 空闲 CPU），支持搜索与置顶收藏"
         });
         gLayout.Controls.Add(infoBox);

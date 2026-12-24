@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var convertWindow: NSWindow?
     private var renameWindow: NSWindow?
     private var compressWindow: NSWindow?
+    private var ocrWindow: NSWindow?
+    private var diskSpaceWindow: NSWindow?
     private var launchedViaURL = false
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -26,6 +28,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         ActionBridge.onOpenImageCompressPanel = { [weak self] urls in
             self?.openImageCompressWindow(for: urls)
+        }
+        ActionBridge.onOpenOcrPanel = { [weak self] url in
+            self?.openOcrWindow(for: url)
+        }
+        ActionBridge.onOpenDiskSpacePanel = { [weak self] url in
+            self?.openDiskSpaceWindow(for: url)
         }
         setupStatusBar()
 
@@ -58,6 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             } else if closed === compressWindow {
                 compressWindow?.contentViewController = nil
                 compressWindow = nil
+            } else if closed === ocrWindow {
+                ocrWindow?.contentViewController = nil
+                ocrWindow = nil
+            } else if closed === diskSpaceWindow {
+                diskSpaceWindow?.contentViewController = nil
+                diskSpaceWindow = nil
             }
         }
     }
@@ -144,6 +158,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.center()
         window.isReleasedWhenClosed = false
         compressWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func openOcrWindow(for imageURL: URL) {
+        if let existing = ocrWindow {
+            existing.contentViewController = nil
+            existing.close()
+            ocrWindow = nil
+        }
+
+        let view = OcrResultSheetView(imageURL: imageURL) { [weak self] in
+            self?.ocrWindow?.close()
+        }
+        let hostingController = NSHostingController(rootView: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 400),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "SuperRight · 离线文字识别 (OCR)"
+        window.contentViewController = hostingController
+        window.delegate = self
+        window.center()
+        window.isReleasedWhenClosed = false
+        ocrWindow = window
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func openDiskSpaceWindow(for folderURL: URL) {
+        if let existing = diskSpaceWindow {
+            existing.contentViewController = nil
+            existing.close()
+            diskSpaceWindow = nil
+        }
+
+        let view = DiskSpaceSheetView(folderURL: folderURL) { [weak self] in
+            self?.diskSpaceWindow?.close()
+        }
+        let hostingController = NSHostingController(rootView: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "SuperRight · 文件夹大文件透视"
+        window.contentViewController = hostingController
+        window.delegate = self
+        window.center()
+        window.isReleasedWhenClosed = false
+        diskSpaceWindow = window
 
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

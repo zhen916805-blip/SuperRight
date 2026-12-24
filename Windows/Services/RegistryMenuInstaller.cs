@@ -129,6 +129,12 @@ public static class RegistryMenuInstaller
             AddLeafCommand($@"{shellPath}\05_QuickOpen\shell\03_Cursor", "用 Cursor 打开", $"\"{exePath}\" --action open-cursor --target \"{pathArg}\"");
         }
 
+        if (!isFileOrItem)
+        {
+            // Background folder space inspection
+            AddLeafCommand($@"{shellPath}\06_DiskSpace", "查看大文件排行 (空间透视)...", $"\"{exePath}\" --action disk-space --target \"{pathArg}\"");
+        }
+
         if (isFileOrItem)
         {
             // 06: 发送到 / 复制到常用目录
@@ -173,8 +179,12 @@ public static class RegistryMenuInstaller
             // 09: 格式转换 (PDF / PNG / TIFF / JPG / Word)
             AddLeafCommand($@"{shellPath}\09_Convert", "格式转换 (PDF / PNG / TIFF / Word)...", $"\"{exePath}\" --action convert --target \"{pathArg}\"");
 
-            // 10: 图片一键瘦身
+            // 10: 图片一键瘦身 & 离线文字识别 OCR
             AddLeafCommand($@"{shellPath}\10_Compress", "图片一键瘦身...", $"\"{exePath}\" --action compress-image --target \"{pathArg}\"");
+            if (!isFolderItem)
+            {
+                AddLeafCommand($@"{shellPath}\10b_Ocr", "识别图片文字 (离线 OCR)...", $"\"{exePath}\" --action ocr --target \"{pathArg}\"");
+            }
 
             // 11: 干净压缩 ZIP
             AddLeafCommand($@"{shellPath}\11_CleanZip", "干净压缩为 ZIP (排除垃圾文件)", $"\"{exePath}\" --action clean-zip --target \"{pathArg}\"");
@@ -206,6 +216,10 @@ public static class RegistryMenuInstaller
             using var utilRoot = Registry.CurrentUser.CreateSubKey($@"{shellPath}\13_Utils");
             utilRoot.SetValue("MUIVerb", "实用工具");
             utilRoot.SetValue("SubCommands", "");
+            if (isFolderItem)
+            {
+                AddLeafCommand($@"{shellPath}\13_Utils\shell\00_DiskSpace", "查看大文件排行 (空间透视)...", $"\"{exePath}\" --action disk-space --target \"{pathArg}\"");
+            }
             AddLeafCommand($@"{shellPath}\13_Utils\shell\01_Hash", "计算文件哈希值 (MD5/SHA256)", $"\"{exePath}\" --action hash --target \"{pathArg}\"");
             AddLeafCommand($@"{shellPath}\13_Utils\shell\02_Hidden", "隐藏 / 显示文件", $"\"{exePath}\" --action toggle-hidden --target \"{pathArg}\"");
             AddLeafCommand($@"{shellPath}\13_Utils\shell\03_Delete", "彻底删除...", $"\"{exePath}\" --action delete --target \"{pathArg}\"");

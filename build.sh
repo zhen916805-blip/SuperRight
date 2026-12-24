@@ -41,11 +41,13 @@ swiftc \
   -framework Combine \
   -framework ImageIO \
   -framework PDFKit \
+  -framework Vision \
   -framework UniformTypeIdentifiers \
   "$ROOT_DIR/Sources/Shared/AppConfig.swift" \
   "$ROOT_DIR/Sources/Shared/FileActions.swift" \
   "$ROOT_DIR/Sources/Shared/FormatConverter.swift" \
   "$ROOT_DIR/Sources/Shared/BatchRenamer.swift" \
+  "$ROOT_DIR/Sources/Shared/OcrAndDiskTools.swift" \
   "$ROOT_DIR/Sources/Shared/ActionBridge.swift" \
   "$ROOT_DIR/Sources/HostApp/DesignSystem.swift" \
   "$ROOT_DIR/Sources/HostApp/ClipboardManager.swift" \
@@ -53,6 +55,8 @@ swiftc \
   "$ROOT_DIR/Sources/HostApp/ConvertSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/BatchRenameSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/ImageCompressSheetView.swift" \
+  "$ROOT_DIR/Sources/HostApp/OcrResultSheetView.swift" \
+  "$ROOT_DIR/Sources/HostApp/DiskSpaceSheetView.swift" \
   "$ROOT_DIR/Sources/HostApp/SettingsView.swift" \
   "$ROOT_DIR/Sources/HostApp/main.swift" \
   -o "$APP_BUNDLE/Contents/MacOS/SuperRight"

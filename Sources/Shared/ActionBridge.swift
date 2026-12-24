@@ -36,6 +36,8 @@ public enum ActionBridge {
     public static var onOpenConvertPanel: (([URL]) -> Void)?
     public static var onOpenBatchRenamePanel: (([URL]) -> Void)?
     public static var onOpenImageCompressPanel: (([URL]) -> Void)?
+    public static var onOpenOcrPanel: ((URL) -> Void)?
+    public static var onOpenDiskSpacePanel: ((URL) -> Void)?
 
     public static func send(_ request: ActionRequest) {
         guard let data = try? JSONEncoder().encode(request) else { return }
@@ -125,6 +127,20 @@ public enum ActionBridge {
         case "openImageCompressPanel":
             DispatchQueue.main.async {
                 onOpenImageCompressPanel?(targetURLs)
+            }
+
+        case "openOcrPanel":
+            if let first = targetURLs.first {
+                DispatchQueue.main.async {
+                    onOpenOcrPanel?(first)
+                }
+            }
+
+        case "openDiskSpacePanel":
+            if let dir = dirURL ?? targetURLs.first {
+                DispatchQueue.main.async {
+                    onOpenDiskSpacePanel?(dir)
+                }
             }
 
         case "cleanZip":

@@ -229,6 +229,8 @@ struct SettingsView: View {
                         Toggle("批量重命名（统一编号 / 查找替换 / 前后缀 / 规范化 + 一键撤销）", isOn: $vm.config.features.batchRename)
                         Toggle("干净压缩 ZIP（自动排除 .DS_Store 与 __MACOSX，支持密码加密）", isOn: $vm.config.features.cleanZip)
                         Toggle("图片一键瘦身（按最大边长 + 质量批量压缩体积）", isOn: $vm.config.features.imageCompress)
+                        Toggle("离线图片文字识别 OCR（本地提取中英文并自动复制）", isOn: $vm.config.features.imageOcr)
+                        Toggle("文件夹大文件透视（一键排行 Top 15 最大文件/子目录）", isOn: $vm.config.features.diskSpaceInspect)
                         Toggle("格式转换（PNG / TIFF / JPG / PDF / Word，可选 DPI 与清晰度）", isOn: $vm.config.features.imageConvert)
                         Toggle("自定义文件夹图标", isOn: $vm.config.features.folderIcon)
                         Divider()
@@ -403,7 +405,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SuperRight")
                         .font(.title2.bold())
-                    Text("版本 1.5.1 · 极简轻量化 macOS 访达右键增强工具")
+                    Text("版本 1.6.0 · 极简轻量化 macOS 访达右键增强工具")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -421,6 +423,7 @@ struct SettingsView: View {
                 Text("• 剪贴板历史记录（轻量自动记录最近 50 条文本、支持搜索/置顶收藏/菜单栏一键回溯）")
                 Text("• 批量重命名（4 种模式、实时预览、重名冲突拦截与一键撤销）")
                 Text("• 干净压缩 ZIP（排除 Mac 垃圾文件 + 可选密码加密）与图片一键瘦身")
+                Text("• 离线图片文字识别 OCR（Apple Vision）与文件夹大文件空间透视")
             }
             .font(.subheadline)
             .foregroundColor(.secondary)

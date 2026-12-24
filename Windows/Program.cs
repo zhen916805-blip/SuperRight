@@ -114,6 +114,17 @@ internal static class Program
             case "reset-folder-icon":
                 FileActions.ResetFolderIcon(target);
                 break;
+
+            case "ocr":
+                if (File.Exists(target))
+                    Application.Run(new OcrResultForm(target));
+                break;
+
+            case "disk-space":
+                var scanDir = Directory.Exists(target) ? target : Path.GetDirectoryName(target);
+                if (!string.IsNullOrWhiteSpace(scanDir) && Directory.Exists(scanDir))
+                    Application.Run(new DiskSpaceForm(scanDir));
+                break;
         }
     }
 
