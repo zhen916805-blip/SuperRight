@@ -189,13 +189,14 @@ public static class FormatConverter
             @"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
             "soffice.exe"
         };
-        var outDir = Path.GetDirectoryName(dest) ?? "";
 
         foreach (var exe in candidates)
         {
             if (exe.Contains('\\') && !File.Exists(exe)) continue;
+            var tempOutDir = Path.Combine(Path.GetTempPath(), $"sr_lo_{Guid.NewGuid():N}");
             try
             {
+                Directory.CreateDirectory(tempOutDir);
                 var psi = new ProcessStartInfo(exe)
                 {
                     UseShellExecute = false,
@@ -205,21 +206,24 @@ public static class FormatConverter
                 psi.ArgumentList.Add("--convert-to");
                 psi.ArgumentList.Add(targetExt);
                 psi.ArgumentList.Add("--outdir");
-                psi.ArgumentList.Add(outDir);
+                psi.ArgumentList.Add(tempOutDir);
                 psi.ArgumentList.Add(src);
 
                 using var proc = Process.Start(psi);
                 if (proc == null) continue;
                 proc.WaitForExit(90_000);
-                var expected = Path.Combine(outDir, Path.GetFileNameWithoutExtension(src) + "." + targetExt);
-                if (File.Exists(expected))
+                var expected = Path.Combine(tempOutDir, Path.GetFileNameWithoutExtension(src) + "." + targetExt);
+                if (proc.ExitCode == 0 && File.Exists(expected) && new FileInfo(expected).Length > 0)
                 {
-                    if (!expected.Equals(dest, StringComparison.OrdinalIgnoreCase))
-                        File.Move(expected, dest, overwrite: true);
-                    return true;
+                    File.Move(expected, dest, overwrite: false);
+                    return File.Exists(dest);
                 }
             }
             catch { }
+            finally
+            {
+                try { if (Directory.Exists(tempOutDir)) Directory.Delete(tempOutDir, recursive: true); } catch { }
+            }
         }
         return false;
     }

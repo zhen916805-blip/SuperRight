@@ -15,7 +15,7 @@ public sealed class SettingsForm : Form
     {
         _config = ConfigStore.Load();
         _clipboard = clipboard;
-        Text = "SuperRight · Windows 设置 (v1.6.0)";
+        Text = "SuperRight · Windows 设置 (v1.6.1)";
         Size = new Size(680, 480);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
